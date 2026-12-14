@@ -14,7 +14,7 @@ export default async function estate({ el, path }) {
     <section class="site-sec" style="padding-top:12px">
       <div class="site-wrap about-grid about-story">
         <div class="about-photos reveal-left">
-          <img class="ap-main" src="/assets/img/entrance.png" alt="The Vigilance Homes gate" loading="lazy">
+          <img class="ap-main" src="/assets/img/entrance.webp" alt="The Vigilance Homes gate" loading="lazy">
           <img class="ap-second" src="/assets/img/football.jpg" alt="The estate football field" loading="lazy">
           <span class="ap-badge"><b data-count="${avenues.length}">0</b><small>avenues, one community</small></span>
         </div>

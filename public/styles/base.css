@@ -197,3 +197,11 @@ table { border-collapse: collapse; width: 100%; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .reveal, .reveal-left, .reveal-right, .reveal-scale, .reveal-rotate { opacity: 1; transform: none; }
 }
+
+/* Pre-rendered page content (tools/seo.mjs) for crawlers and no-JS visitors; replaced when the app starts. */
+.prerender { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem; font-family: Quicksand, system-ui, sans-serif; line-height: 1.6; }
+.prerender header { display: grid; gap: 1rem; margin-bottom: 2rem; }
+.prerender header img { width: 220px; height: auto; }
+.prerender img { max-width: 100%; height: auto; border-radius: 14px; }
+.prerender figure { margin: 1rem 0; }
+.prerender footer { margin-top: 3rem; font-size: .9rem; opacity: .8; }

@@ -9,8 +9,9 @@
     "emulators": "firebase emulators:start --project demo-vhr",
     "check": "node tools/check.mjs",
     "preview": "node tools/preview.mjs",
-    "deploy": "wrangler pages deploy public --branch production",
-    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
+    "deploy": "node tools/seo.mjs && wrangler pages deploy public --branch production",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
+    "seo": "node tools/seo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0"

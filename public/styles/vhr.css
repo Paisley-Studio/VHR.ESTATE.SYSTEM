@@ -350,7 +350,7 @@
 /* ── Sign-in: serial number entry ─────────────────────────────────────── */
 .gate-art { background: linear-gradient(160deg, #01406D, #012A47 110%) !important; }
 .gate-art .wordmark img { border-radius: 12px; }
-.gate-photo { position: absolute; inset: 0; z-index: 0 !important; opacity: .18; background: url('/assets/img/entrance.png') center / cover; mix-blend-mode: luminosity; }
+.gate-photo { position: absolute; inset: 0; z-index: 0 !important; opacity: .18; background: url('/assets/img/entrance.webp') center / cover; mix-blend-mode: luminosity; }
 .serial-input { font-size: 1.35rem !important; font-weight: 700 !important; letter-spacing: .12em; text-transform: uppercase; height: 56px !important; text-align: center; font-variant-numeric: tabular-nums; }
 .serial-hint { display: flex; justify-content: center; gap: 6px; margin-top: 8px; font-size: .74rem; color: var(--ink-3); font-weight: 600; }
 .serial-hint span { padding: 2px 8px; border-radius: 6px; background: var(--ice); }

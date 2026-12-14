@@ -11,6 +11,7 @@ import { toggleTheme, themeIcon } from './core/theme.js';
 import { icon } from './components/ui.js';
 import { mount } from './core/dom.js';
 import { initPwa } from './services/pwa.js';
+import { applySeo } from './core/seo.js';
 
 const site = (name) => () => import(`./site/${name}.js`);
 const admin = (name) => () => import(`./admin/${name}.js`);
@@ -157,7 +158,8 @@ async function outlet(route) {
   return document.getElementById('app');
 }
 
-function track(route) {
+function track(route, path) {
+  applySeo(path, route);
   if (route.area) return;
   startAnalytics();
 }

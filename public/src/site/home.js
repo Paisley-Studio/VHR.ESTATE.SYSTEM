@@ -39,7 +39,7 @@ export default async function home({ el, path }) {
           </div>
           <div class="hero-cluster load-scale" style="--d-delay:.15s">
             <span class="hc-glow" aria-hidden="true"></span>
-            <figure class="hc hc-gate"><img src="/assets/img/entrance.png" alt="The Vigilance Homes gate" width="1448" height="1086" fetchpriority="high"></figure>
+            <figure class="hc hc-gate"><img src="/assets/img/entrance.webp" alt="The Vigilance Homes gate" width="1448" height="1086" fetchpriority="high"></figure>
             <figure class="hc hc-field"><img src="/assets/img/football.jpg" alt="The estate football field" loading="lazy"></figure>
             <figure class="hc hc-golf"><img src="/assets/img/golf.jpg" alt="Golf mornings" loading="lazy"></figure>
             <figure class="hc hc-cctv"><img src="/assets/img/cctv.jpg" alt="CCTV at the estate" loading="lazy"></figure>
@@ -136,7 +136,7 @@ export default async function home({ el, path }) {
 
       <section class="site-sec gate-sec" id="gate" aria-label="The estate gate">
         <div class="gate-bleed">
-          <figure class="gate-pic reveal-left"><img src="/assets/img/entrance.png" alt="The Vigilance Homes gate on a sunny day" width="1448" height="1086" loading="lazy"></figure>
+          <figure class="gate-pic reveal-left"><img src="/assets/img/entrance.webp" alt="The Vigilance Homes gate on a sunny day" width="1448" height="1086" loading="lazy"></figure>
           <div class="gate-text reveal-right">
             <span class="eyebrow">${icon('door-open')}Welcome home</span>
             <h2>Serene <i>&amp;</i> Secure</h2>
@@ -151,7 +151,7 @@ export default async function home({ el, path }) {
         <div class="site-wrap serial-grid">
           <div class="pills reveal-left" aria-hidden="true">
             <figure class="tall t1"><img src="/assets/img/golf.jpg" alt="" loading="lazy"></figure>
-            <figure class="tall t2"><img src="/assets/img/entrance.png" alt="" loading="lazy"></figure>
+            <figure class="tall t2"><img src="/assets/img/entrance.webp" alt="" loading="lazy"></figure>
             <figure class="tall t3"><img src="/assets/img/football.jpg" alt="" loading="lazy"></figure>
             <div class="avatars">${['JM', 'AW', 'KO', 'NM'].map((x, i) => html`<span style="--i:${i}">${x}</span>`)}<b>+ your neighbours</b></div>
           </div>
