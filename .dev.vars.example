@@ -1,0 +1,26 @@
+# Local development. Copy to .dev.vars (never commit .dev.vars).
+#
+# Option A: against the live Firebase project (public/src/config/firebase.config.js → emulators.enabled = false)
+FIREBASE_PROJECT_ID=vigilance-homes
+# Paste the service-account JSON on ONE line (Firebase console → Project settings → Service accounts → Generate key)
+FIREBASE_SERVICE_ACCOUNT={"type":"service_account","project_id":"vigilance-homes", "...": "..."}
+BOOTSTRAP_SECRET=choose-a-long-random-secret
+#
+# Option B: against the Firebase Emulator Suite (set emulators.enabled = true, then `npm run emulators`)
+# FIREBASE_PROJECT_ID=demo-vhr
+# FIRESTORE_EMULATOR_HOST=127.0.0.1:8182
+# FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9301
+# BOOTSTRAP_SECRET=local-dev-only
+#
+# M-Pesa Daraja (sandbox values from developer.safaricom.co.ke). Leave out to use paybill + M-Pesa code entry.
+# MPESA_ENV=sandbox
+# MPESA_CONSUMER_KEY=...
+# MPESA_CONSUMER_SECRET=...
+# MPESA_SHORTCODE=174379
+# MPESA_PASSKEY=...
+# MPESA_CALLBACK_SECRET=any-long-random-string
+#
+# SMS through Africa's Talking (username "sandbox" for testing)
+# AT_USERNAME=sandbox
+# AT_API_KEY=...
+# AT_SENDER_ID=

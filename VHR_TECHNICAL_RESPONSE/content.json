@@ -1,0 +1,442 @@
+{
+ "META": {
+  "title": "Response to the Platform Review",
+  "sub": "Vigilance Homes Residency estate platform",
+  "date": "10 December 2026",
+  "from": "Paisley Kreatives Agency",
+  "to": "Board of Management, Vigilance Homes Residency",
+  "site": "https://vigilance-homes.pages.dev"
+ },
+ "SECTIONS": [
+  {
+   "h2": "1. Errors in the review",
+   "id": "errors",
+   "blocks": [
+    {
+     "p": "The technical findings in the review do not describe our platform. The hosting, software, database, features and security settings it reports are not the ones we built or run. Each point is corrected below."
+    },
+    {
+     "table": {
+      "head": [
+       "The review says",
+       "The fact"
+      ],
+      "widths": [
+       45,
+       55
+      ],
+      "rows": [
+       [
+        "The platform is hosted on Vercel and built with Next.js",
+        "It runs on **Cloudflare** with **Google Firebase**. It is not a Next.js application."
+       ],
+       [
+        "The database is Supabase",
+        "The database is **Google Cloud Firestore**, protected by role-based security rules."
+       ],
+       [
+        "Email is sent through Brevo",
+        "The platform has no Brevo account and sends no marketing email."
+       ],
+       [
+        "No Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Referrer-Policy or Permissions-Policy; HSTS without includeSubDomains or preload",
+        "**All set on every page**, with HSTS including subdomains and preload. No site can frame our pages."
+       ],
+       [
+        "The server advertises its framework; no security.txt",
+        "No framework header is sent. security.txt is **published**."
+       ],
+       [
+        "No two-factor authentication",
+        "Every administrator, official and avenue admin signs in with a password **and an SMS code**, every time."
+       ],
+       [
+        "No privacy link or consent on registration",
+        "Registration has a **required consent box** linking to the Terms and Conditions and the Privacy Notice. Every acceptance is recorded."
+       ],
+       [
+        "The privacy notice omits messaging, incidents, payments and SMS",
+        "Our Privacy Notice covers all of them."
+       ],
+       [
+        "Old practice-election records are retained",
+        "The platform has **no election feature** and holds no election records."
+       ],
+       [
+        "Support relies on a single WhatsApp number",
+        "The platform has **no WhatsApp support line**. Support runs through avenue admins and the estate office."
+       ],
+       [
+        "The guide panel covers a third of a phone screen",
+        "The assistant is a **small \"Ask VHR\" button** that opens only when tapped."
+       ],
+       [
+        "An unnamed AI provider powers the guide",
+        "In production the assistant answers from built-in estate content and sends nothing to any AI provider."
+       ],
+       [
+        "No route in for residents without email",
+        "Residents **never need email**. They sign in with a serial number and phone, and the serial arrives by SMS on any phone."
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "h2": "2. Our platform meets every point raised",
+   "id": "platform",
+   "blocks": [
+    {
+     "callout": "info",
+     "title": "https://vigilance-homes.pages.dev",
+     "text": "This is the Vigilance Homes platform we built and presented. Every item below can be checked on it today, for example with any free security-header checker."
+    },
+    {
+     "table": {
+      "head": [
+       "Requirement in the review",
+       "Status"
+      ],
+      "widths": [
+       55,
+       45
+      ],
+      "rows": [
+       [
+        "HTTPS, HSTS and all standard security headers; no framework disclosure; security.txt",
+        "**In place**"
+       ],
+       [
+        "Two-factor sign-in, mandatory for every administrator",
+        "**In place** (SMS code at every sign-in)"
+       ],
+       [
+        "Rate limiting on registration and sign-in",
+        "**In place** (per visitor and per phone number)"
+       ],
+       [
+        "Spam protection on applications",
+        "**In place** (anti-bot field; every account approved by an admin)"
+       ],
+       [
+        "Residents cannot see other households' records",
+        "**In place** (database security rules, tested)"
+       ],
+       [
+        "Terms and Conditions, Privacy Notice, consent on registration",
+        "**In place**, with each acceptance recorded"
+       ],
+       [
+        "Privacy Notice matching what the platform does",
+        "**In place**"
+       ],
+       [
+        "Gate passes usable if the internet is down",
+        "**In place** (passes print or save as PDF and image)"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "h2": "3. How the platform is built",
+   "id": "built",
+   "blocks": [
+    {
+     "p": "Our systems are built on **Cloudflare** and **Google Firebase**, the same infrastructure that serves Anthropic (Claude), OpenAI (ChatGPT), Discord and Shopify on Cloudflare, and Google's own cloud behind Firebase. We use these platforms for this and every system we build because of their proven stability, reliability and security."
+    },
+    {
+     "table": {
+      "head": [
+       "Layer",
+       "Technology",
+       "What it gives the estate"
+      ],
+      "widths": [
+       20,
+       30,
+       50
+      ],
+      "rows": [
+       [
+        "Website and app",
+        "Cloudflare Pages (global network)",
+        "Fast loading anywhere, HTTPS only, built-in protection against attacks and traffic floods"
+       ],
+       [
+        "Server",
+        "Cloudflare Workers",
+        "Checks every request: who is asking, their role, two-step sign-in and rate limits"
+       ],
+       [
+        "Sign-in",
+        "Google Firebase Authentication",
+        "Secure accounts and sessions; roles can only be set by the server"
+       ],
+       [
+        "Database",
+        "Google Cloud Firestore",
+        "Estate records, guarded by security rules on every read and write"
+       ],
+       [
+        "Files",
+        "Cloudflare R2 (private)",
+        "Photos, documents and voice notes, served only to people allowed to see them"
+       ],
+       [
+        "SMS",
+        "Mobilesasa / Africa's Talking",
+        "Serial numbers, sign-in codes and notices to any phone"
+       ]
+      ]
+     }
+    },
+    {
+     "diagram": "arch",
+     "caption": "Figure 1. How the platform fits together. Every change to money, residents or applications passes through the server."
+    },
+    {
+     "h3": "How data is handled"
+    },
+    {
+     "ul": [
+      "**Each person sees only what their role allows.** Residents see their own household; avenue admins their avenue; the estate team the estate (table below).",
+      "**Money and resident records are changed only by the server**, after it checks the person's identity and role. No browser can write them directly.",
+      "**Phone numbers stay private.** Neighbours see only a name, photo and house unless a resident chooses to show more. Reports show totals and payment status, never personal details.",
+      "**Files are private.** Uploads are stored in private storage and served only through the server to people allowed to see them.",
+      "**Every administrative action is logged**: who did what and when.",
+      "**Data is never sold or used for marketing.** The estate owns it and can export it at any time."
+     ]
+    },
+    {
+     "table": {
+      "head": [
+       "Role",
+       "Household & money records",
+       "Visitor passes",
+       "Team, settings & logs"
+      ],
+      "widths": [
+       24,
+       28,
+       24,
+       24
+      ],
+      "rows": [
+       [
+        "Resident",
+        "Own household only",
+        "Own visitors",
+        "None"
+       ],
+       [
+        "Gateman",
+        "None",
+        "Passes expected at the gate",
+        "None"
+       ],
+       [
+        "Avenue admin",
+        "Own avenue",
+        "Own avenue",
+        "Team list"
+       ],
+       [
+        "Estate official",
+        "Whole estate",
+        "Whole estate",
+        "Team list"
+       ],
+       [
+        "Administrator",
+        "Whole estate",
+        "Whole estate",
+        "All, including the activity log"
+       ],
+       [
+        "**Password entered, code not yet**",
+        "**None**",
+        "**None**",
+        "**None**"
+       ]
+      ]
+     }
+    },
+    {
+     "h3": "Security"
+    },
+    {
+     "ul": [
+      "**Two-step sign-in** for every administrator, official and avenue admin: password plus a 6-digit SMS code that expires in 5 minutes, allows 5 tries and works once.",
+      "**Codes are never stored**: only a one-way fingerprint is kept, out of reach of any browser.",
+      "**Strict browser protection**: Content-Security-Policy, anti-framing, HSTS with preload and the other standard security headers on every page.",
+      "**Rate limits** on sign-in, activation and applications stop guessing and spam.",
+      "**Team sessions end** when the browser tab closes and after 30 minutes without activity.",
+      "**A public security contact** (security.txt) for reporting problems."
+     ]
+    },
+    {
+     "diagram": "mfa",
+     "caption": "Figure 2. Two-step sign-in for the estate team. The code is checked on the server and works once."
+    }
+   ]
+  },
+  {
+   "h2": "4. Service terms",
+   "id": "terms",
+   "blocks": [
+    {
+     "p": "The review asked for the proposal to be backed by clear terms. These are ours."
+    },
+    {
+     "table": {
+      "head": [
+       "Item",
+       "Our terms"
+      ],
+      "widths": [
+       26,
+       74
+      ],
+      "rows": [
+       [
+        "Support hours",
+        "Monday to Friday 08:00 to 17:00, Saturday 09:00 to 13:00 (EAT). Critical faults accepted at any time by phone."
+       ],
+       [
+        "Response times",
+        "Critical (platform down, nobody can sign in): response within 2 hours, fixed within 1 business day. High (payments or gate not working): 4 hours, fixed within 2 business days. Normal: 1 business day. Low: 2 business days."
+       ],
+       [
+        "Uptime target",
+        "99.5% per month, excluding announced maintenance."
+       ],
+       [
+        "Reporting",
+        "A monthly service report: incidents, fixes, updates, backups and costs."
+       ],
+       [
+        "Backups",
+        "A full export of estate data every month to storage the estate controls, with a test restore twice a year. Daily automatic backups are available on Firebase's paid plan."
+       ],
+       [
+        "Data ownership",
+        "The estate owns all its data and can get a full export at any time, within 5 business days."
+       ],
+       [
+        "Data protection",
+        "We act as the estate's data processor under the Data Protection Act, 2019. Data is used only to run the platform, staff are bound by confidentiality, and any breach is reported to the estate within 48 hours."
+       ],
+       [
+        "External costs",
+        "SMS and any paid third-party usage are charged at cost with invoices, capped at KES 12,000 a year unless the Board approves more."
+       ],
+       [
+        "Exit",
+        "If the agreement ends, the estate receives a complete data export within 30 days and up to 10 hours of handover support, after which we delete our copy."
+       ],
+       [
+        "Term and payment",
+        "12 months, renewing yearly unless either side gives 60 days' notice. Invoiced annually in advance, payable within 14 days."
+       ],
+       [
+        "Liability",
+        "Limited to the fees paid in the previous 12 months. Kenyan law applies."
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "h2": "5. Financials",
+   "id": "financials",
+   "blocks": [
+    {
+     "h3": "Option A: Annual system management"
+    },
+    {
+     "fee": {
+      "amount": "KES 30,000 per year",
+      "sub": "KES 2,500 per month · all ten service areas · the terms above"
+     }
+    },
+    {
+     "p": "Our annual management fees range from **KES 10,000 to KES 100,000** per year, depending on the size of the estate and the modules in use. For Vigilance Homes the fee is KES 30,000, made up as follows:"
+    },
+    {
+     "table": {
+      "head": [
+       "Service",
+       "Per year"
+      ],
+      "widths": [
+       72,
+       28
+      ],
+      "rows": [
+       [
+        "Hosting & infrastructure management",
+        "KES 5,000"
+       ],
+       [
+        "Software maintenance & updates",
+        "KES 6,000"
+       ],
+       [
+        "Security & access management",
+        "KES 4,000"
+       ],
+       [
+        "Database & information management",
+        "KES 4,000"
+       ],
+       [
+        "Technical support",
+        "KES 5,000"
+       ],
+       [
+        "Integrations & communication",
+        "KES 3,000"
+       ],
+       [
+        "Performance & deployment management",
+        "KES 3,000"
+       ],
+       [
+        "**Total**",
+        "**KES 30,000**"
+       ]
+      ]
+     }
+    },
+    {
+     "h3": "Option B: One-time purchase"
+    },
+    {
+     "fee": {
+      "amount": "USD 5,000 once",
+      "sub": "The full system for the estate's own use · no annual licence fee"
+     }
+    },
+    {
+     "p": "The estate receives the complete source code, set up on its own hosting accounts, with deployment documentation and 10 hours of handover support. It may run, host and modify the system for Vigilance Homes. It may not resell it or use it for other estates. Ongoing support after the purchase is optional and quoted separately."
+    },
+    {
+     "p": "Under either option, new modules, redesigns, new integrations, translations, hardware and third-party usage costs are quoted separately before any work starts."
+    },
+    {
+     "h3": "Acceptance"
+    },
+    {
+     "p": "Option chosen:   ☐ A, annual management, KES 30,000 per year     ☐ B, one-time purchase, USD 5,000"
+    },
+    {
+     "signatures": true
+    }
+   ]
+  }
+ ]
+}

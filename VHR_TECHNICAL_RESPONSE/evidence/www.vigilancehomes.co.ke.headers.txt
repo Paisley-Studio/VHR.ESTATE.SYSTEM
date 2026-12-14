@@ -1,0 +1,15 @@
+# GET https://www.vigilancehomes.co.ke/
+# captured 2026-12-09T15:36:05Z (UTC) with curl -sI
+HTTP/1.1 200 OK
+Age: 0
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Content-Type: text/html; charset=utf-8
+Date: Wed, 09 Dec 2026 15:36:07 GMT
+Server: Vercel
+Strict-Transport-Security: max-age=63072000
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+X-Matched-Path: /
+X-Powered-By: Next.js
+X-Vercel-Cache: MISS
+X-Vercel-Id: cdg1::iad1::9mvp2-1796830567777-7ba4035a9b69
+

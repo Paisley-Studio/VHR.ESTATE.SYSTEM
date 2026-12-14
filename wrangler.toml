@@ -1,0 +1,31 @@
+# Cloudflare Pages project: the static site in /public, the Worker API in /functions (code in /worker).
+name = "vigilance-homes"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-01"
+
+[vars]
+# Firebase project (the same one as in public/src/config/firebase.config.js).
+FIREBASE_PROJECT_ID = "vigilance-homes"
+# M-Pesa Daraja environment: "sandbox" while testing, "production" when the paybill is live.
+MPESA_ENV = "sandbox"
+# Web Push (notifications): the public half of the VAPID key pair. The private half is the secret
+# VAPID_PRIVATE_JWK (secrets/vapid-private-jwk.txt, never committed).
+VAPID_PUBLIC_KEY = "BNssFHBSI0desbxKOHJ7-ddB0e_3fr71bCZN0a9DC82VOF2XMxipTV0cA6w_xm6qYeZqU2LJqyo7VIfntqh2klY"
+
+# R2 bucket for files: profile & family photos, chat attachments (images, voice notes, documents),
+# estate documents, contracts, receipts and incident photos.
+# Create it once with:  wrangler r2 bucket create vhr-files
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "vhr-files"
+
+# Secrets: never commit these. Set them with `wrangler pages secret put NAME --project-name vigilance-homes`
+#   FIREBASE_SERVICE_ACCOUNT   the full service-account JSON (Firestore, Auth admin, resident sign-in tokens)
+#   BOOTSTRAP_SECRET           one-time secret for creating the first estate administrator at /setup
+# M-Pesa (Daraja STK push). Without them residents pay to the paybill and enter the M-Pesa code instead:
+#   MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY, MPESA_CALLBACK_SECRET
+# SMS (Africa's Talking). Without them messages are kept in Admin → SMS outbox, marked "not sent":
+#   AT_USERNAME, AT_API_KEY, AT_SENDER_ID (optional)
+# Optional:
+#   RATE_LIMIT_SALT            any random string
+# Local development values live in .dev.vars (see .dev.vars.example).

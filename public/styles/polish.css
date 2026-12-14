@@ -1,0 +1,90 @@
+/* ── Polish, loaded last ───────────────────────────────────────────────────────────────────────────
+   Hero image cluster, the gate photo inset with soft corners, the long thin back-to-top bar, the
+   app-install buttons and responsive guards. Colours come from the navy / teal / orange palette. */
+
+/* Hero: copy on the left; on the right the estate gate in a full circle (nothing cut off), with the
+   field, golf and CCTV photos and two labels filling the space beside it. */
+.vhr-hero { min-height: 0; padding-bottom: clamp(30px, 5vw, 60px); }
+.vhr-hero .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
+.vhr-hero .hero-copy { max-width: 540px; }
+.hero-cluster { position: relative; width: 100%; max-width: 600px; aspect-ratio: 1 / .92; justify-self: end; }
+.hc-glow { position: absolute; right: 2%; top: 4%; width: 74%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 40%, rgba(1, 180, 186, .16), rgba(1, 180, 186, 0) 70%); animation: blob 18s ease-in-out infinite; }
+.hc { position: absolute; margin: 0; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(1, 26, 45, .55); }
+.hc img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.2s var(--ease-out); }
+.hc:hover img { transform: scale(1.06); }
+.hc-gate { right: 0; top: 2%; width: 66%; aspect-ratio: 1; border-radius: 50%; border: 8px solid #fff; box-shadow: 0 0 0 1px rgba(1, 64, 109, .08), 0 40px 80px -36px rgba(1, 26, 45, .6); z-index: 2; }
+.hc-gate img { object-position: 48% 60%; }
+.hc-field { left: 0; top: 30%; width: 38%; aspect-ratio: 1 / 1.05; border-radius: 62% 38% 46% 54% / 49% 58% 42% 51%; z-index: 1; animation: blobMorph 14s ease-in-out infinite; }
+.hc-golf { left: 14%; top: 0; width: 27%; aspect-ratio: 1; border-radius: 50%; z-index: 1; animation: floatY 7s ease-in-out -2s infinite; }
+.hc-cctv { left: 30%; bottom: 0; width: 30%; aspect-ratio: 1; border-radius: 50%; border: 6px solid #fff; z-index: 3; animation: floatY 8s ease-in-out -4s infinite; }
+:root[data-theme="dark"] .hc-gate, :root[data-theme="dark"] .hc-cctv { border-color: var(--site-card); }
+.hc-badge { position: absolute; z-index: 4; display: inline-flex; align-items: center; gap: 9px; padding: 9px 15px 9px 9px; border-radius: 12px; background: var(--site-card); color: var(--site-ink); box-shadow: 0 18px 40px -16px rgba(1, 26, 45, .45); font-size: .84rem; white-space: nowrap; animation: floatY 6s ease-in-out infinite; }
+.hc-badge .icon { box-sizing: content-box; width: 15px; height: 15px; padding: 7px; border-radius: 8px; color: #fff; }
+.hb-1 { left: 2%; bottom: 10%; }
+.hb-1 .icon { background: #FF7A0F; }
+.hb-2 { right: 2%; bottom: 6%; animation-delay: -3s; }
+.hb-2 .icon { background: #01406D; }
+@media (max-width: 960px) {
+  .vhr-hero { padding-top: 96px; }
+  .vhr-hero .hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .vhr-hero .hero-copy { max-width: none; }
+  .hero-cluster { justify-self: center; max-width: 520px; margin-top: 8px; }
+}
+@media (max-width: 480px) {
+  .hc-badge { font-size: .74rem; padding: 7px 11px 7px 7px; }
+  .hc-badge .icon { width: 12px; height: 12px; padding: 6px; }
+  .hc-gate { border-width: 5px; } .hc-cctv { border-width: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .hc-glow, .hc-field, .hc-golf, .hc-cctv, .hc-badge { animation: none; } }
+
+/* Gate section: the photo sits a little in from the edge with soft corners, so it reads as framed. */
+.gate-bleed .gate-pic { margin-left: clamp(16px, 2.5vw, 32px); border-radius: 18px; box-shadow: 0 30px 60px -36px rgba(1, 26, 45, .55); }
+@media (max-width: 960px) { .gate-bleed .gate-pic { margin: 0 16px; } }
+
+/* "Estate services" stays on one line. */
+.show-head h3 { white-space: nowrap; }
+
+/* Back to top: a long, thin bar with the arrow, filling up as you scroll down the page. */
+.to-top { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; width: 36px; height: 96px; padding: 10px 0 0; border: 0; border-radius: 8px; background: #01406D; color: #fff; overflow: hidden; isolation: isolate; box-shadow: 0 16px 34px -14px rgba(1, 26, 45, .7); }
+.to-top .icon { width: 18px; height: 18px; flex: none; }
+.to-top small { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .62rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #BFF3F4; }
+.to-top .tt-fill { position: absolute; left: 0; right: 0; bottom: 0; z-index: -1; height: calc(var(--tt, 0) * 100%); background: #01B4BA; transition: height .15s linear; }
+.to-top:hover { background: #012F52; transform: translateY(-3px); }
+@media (max-width: 640px) { .to-top { width: 32px; height: 80px; right: 12px; bottom: 16px; } }
+
+/* App install buttons: hidden once the app is installed (or opened as the app). */
+.app-installed .install-btn { display: none !important; }
+.foot-office .install-btn { margin-top: 8px; color: #fff; border-color: rgba(255, 255, 255, .35); background: transparent; }
+.foot-office .install-btn:hover { background: #fff; color: #01406D; border-color: #fff; padding-left: 16px; }
+
+/* Header CTA in the new palette: orange. */
+.site-appt { background: #FF7A0F; border-color: #FF7A0F; color: #fff; }
+.site-appt:hover { background: #E8690A; border-color: #E8690A; color: #fff; box-shadow: 0 14px 30px -12px rgba(255, 122, 15, .6); }
+.pill-bright { background: #FF7A0F; border-color: #FF7A0F; color: #fff; box-shadow: 0 14px 30px -14px rgba(255, 122, 15, .7); }
+.pill-bright:hover { background: #E8690A; border-color: #E8690A; color: #fff; }
+.pill-bright .icon { color: #fff !important; }
+
+/* Responsive guards: nothing may push the page sideways on small screens. */
+html, body { overflow-x: clip; }
+.site img, .site video { max-width: 100%; }
+@media (max-width: 640px) {
+  .sec-head h2, .sec-title { overflow-wrap: anywhere; }
+  .svcx .show-bar { max-width: calc(100vw - 32px); }
+  .fame-filters { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .fame-filters button { flex: none; }
+  .demo-row .phone { zoom: .72; }
+  .gate-list { grid-template-columns: minmax(0, 1fr); }
+  .site-foot .foot-grid { gap: 24px; }
+}
+
+/* Contact and footer collapse properly (columns may shrink below their content's natural width). */
+@media (max-width: 900px) { .contact-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .site-foot .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .site-foot .foot-grid { grid-template-columns: minmax(0, 1fr); } }
+.site-foot a, .foot-brand > span { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .pedestal { gap: 10px; }
+  .ped-frame { width: 26vw; }
+  .ped.p2 .ped-frame { width: 31vw; }
+  .ped small { font-size: .62rem; letter-spacing: .1em; }
+}

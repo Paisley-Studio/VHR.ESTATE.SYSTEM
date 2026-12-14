@@ -1,0 +1,32 @@
+# ── Secrets: never commit ─────────────────────────────────────────────────
+secrets/*
+!secrets/README.md
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+*.pem
+*.key
+*.bak
+service-account*.json
+*service-account*.json
+*firebase-adminsdk*.json
+# Firebase admin service-account keys kept in the root
+vigilance.json
+vigilance-homes.json
+
+# ── Private data: residents, contributions, serial numbers ────────────────
+DB/
+tools/.migrate-state.json
+
+# ── Tooling and local state ───────────────────────────────────────────────
+node_modules/
+.wrangler/
+.firebase/
+.vercel/
+emulator-data/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

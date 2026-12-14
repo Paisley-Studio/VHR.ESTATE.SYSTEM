@@ -1,0 +1,166 @@
+rules_version = '2';
+// Vigilance Homes Residency: Firestore security rules.
+//
+// Roles are custom claims written only by the Worker:
+//   admin | staff            estate team (email + password sessions only)
+//   avenue_admin + avenue    one avenue (email + password sessions only)
+//   resident + avenue, hh    serial-number sign-in (custom-token sessions only)
+// Money, residents, households, applications, complaints and serial numbers are WRITTEN only by the
+// Worker (validated, audited). The browser writes only: the team's operational records, chat
+// messages (sender and membership checked here), read marks, typing and presence.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Team roles (admin, staff, avenue_admin) count only after two-step verification in this sign-in
+    // session: the Worker adds the session's auth_time to the claim mfa (a list of the last 3 verified
+    // sessions) once the SMS/email code is confirmed. Until then
+    // a team member's session is treated as signed out (a password alone opens nothing).
+    function mfaOk() {
+      return !(request.auth.token.get('role', '') in ['admin', 'staff', 'avenue_admin'])
+        || request.auth.token.auth_time in request.auth.token.get('mfa', []);
+    }
+    function signedIn() { return request.auth != null && mfaOk(); }
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    function provider() { return request.auth.token.firebase.sign_in_provider; }
+    function isAdmin() { return role() == 'admin' && provider() == 'password'; }
+    function isEstate() { return role() in ['admin', 'staff'] && provider() == 'password'; }
+    function isAvAdmin() { return role() == 'avenue_admin' && provider() == 'password'; }
+    function isStaff() { return isEstate() || isAvAdmin(); }
+    function isResident() { return role() == 'resident' && provider() == 'custom'; }
+    function myAvenue() { return request.auth.token.get('avenue', '-'); }
+    function myHH() { return request.auth.token.get('hh', '-'); }
+    function canAvenue(av) { return isEstate() || (isAvAdmin() && av == myAvenue()); }
+    function ownHousehold(d) { return isResident() && d.household == myHH(); }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // ── Public estate content ──
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /avenues/{id}  { allow read: if true; allow write: if isAdmin(); }
+    match /announcements/{id} {
+      allow read: if resource.data.public == true || isEstate()
+        || ((isResident() || isAvAdmin()) && (resource.data.scope == 'estate' || resource.data.avenue == myAvenue()));
+      allow update, delete: if canAvenue(resource.data.avenue) || (isEstate() && resource.data.scope == 'estate');
+      allow create: if false; // the Worker publishes (and sends the SMS)
+    }
+
+    // Hall of Fame ("Our Stars"): the public sees published entries; the estate team curates them.
+    match /honours/{id} {
+      allow read: if resource.data.published == true || isStaff();
+      allow write: if isEstate();
+    }
+
+    // ── People and homes (written by the Worker) ──
+    match /households/{hid} {
+      allow read: if canAvenue(resource.data.avenue) || (isResident() && hid == myHH());
+      allow update: if canAvenue(resource.data.avenue) && request.resource.data.avenue == resource.data.avenue
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['headRid', 'headSerial', 'creditEstate', 'creditAvenue', 'family'])
+        && (isEstate() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['noEstateLevy'])); // only the estate team exempts from the estate levy
+      allow create, delete: if false;
+    }
+    match /residents/{rid} {
+      allow read: if canAvenue(resource.data.avenue) || (isResident() && (rid == request.auth.uid || resource.data.household == myHH()));
+      allow write: if false;
+    }
+    match /profiles/{uid} {
+      // What neighbours see in the chat and directory (no phone unless the person chose to show it).
+      allow read: if isStaff() || isResident();
+      allow update: if request.auth.uid == uid && onlyChanges(['lastSeen', 'updatedAt']);
+      allow create, delete: if false;
+    }
+    match /serials/{s}      { allow read, write: if false; }
+    match /counters/{id}    { allow read, write: if false; }
+    match /applications/{id} {
+      allow read: if canAvenue(resource.data.avenue) || ownHousehold(resource.data);
+      allow write: if false;
+    }
+    match /team/{uid} { allow read: if isStaff(); allow write: if false; }
+
+    // ── Money (written by the Worker) ──
+    match /bills/{id}    { allow read: if canAvenue(resource.data.avenue) || ownHousehold(resource.data); allow write: if false; }
+    match /payments/{id} { allow read: if canAvenue(resource.data.avenue) || ownHousehold(resource.data); allow write: if false; }
+    match /expenses/{id} {
+      allow read: if isEstate() || (isAvAdmin() && resource.data.avenue == myAvenue());
+      allow create: if isEstate() || (isAvAdmin() && request.resource.data.avenue == myAvenue() && request.resource.data.scope == 'avenue');
+      allow update: if isEstate() || (isAvAdmin() && resource.data.avenue == myAvenue() && request.resource.data.avenue == myAvenue() && request.resource.data.scope == 'avenue');
+      allow delete: if isEstate() || (isAvAdmin() && resource.data.avenue == myAvenue());
+    }
+    match /budgets/{id} { allow read: if isStaff(); allow write: if isEstate(); }
+    // Estate bank statements (imported, matched and allocated by the server).
+    match /bank_imports/{id} { allow read: if isEstate(); allow write: if false; }
+    match /bank_txns/{id}    { allow read: if isEstate(); allow write: if false; }
+
+    // ── Service desk ──
+    match /complaints/{id} {
+      allow read: if canAvenue(resource.data.avenue) || ownHousehold(resource.data);
+      allow write: if false; // residents report through the Worker; the team updates through the Worker
+    }
+    match /visitors/{id} {
+      allow read: if isEstate() || (isAvAdmin() && resource.data.avenue == myAvenue()) || ownHousehold(resource.data);
+      allow update: if isEstate(); // the gate checks visitors in and out
+      allow create, delete: if isEstate();
+    }
+
+    // ── Estate operations (security, waste, maintenance, utilities, projects, contractors, records) ──
+    match /{col}/{id} {
+      allow read, write: if isEstate() && col in ['guards', 'shifts', 'patrols', 'incidents', 'vehicle_log', 'contractors', 'contractor_payments', 'service_reviews',
+        'waste_collections', 'waste_schedules', 'work_orders', 'assets', 'utility_readings', 'utility_bills', 'utility_interruptions', 'utility_repairs',
+        'projects', 'documents', 'meetings'];
+    }
+
+    // ── Avenue chat ──
+    function groupOk(c) { return c.type == 'group' && (isEstate() || ((isResident() || isAvAdmin()) && c.avenue in [myAvenue(), 'all'])); }
+    function inChat(c) { return groupOk(c) || (signedIn() && request.auth.uid in c.get('members', [])); }
+    function chatOf(cid) { return get(/databases/$(database)/documents/chats/$(cid)).data; }
+    function canModerate(c) { return isEstate() || (isAvAdmin() && c.avenue == myAvenue()); }
+    match /chats/{cid} {
+      allow read: if inChat(resource.data);
+      allow create: if (isResident() || isStaff()) && request.resource.data.type == 'direct'
+        && request.resource.data.members.size() == 2 && request.auth.uid in request.resource.data.members
+        && cid == 'dm_' + request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && exists(/databases/$(database)/documents/profiles/$(request.resource.data.members[0]))
+        && exists(/databases/$(database)/documents/profiles/$(request.resource.data.members[1]));
+      allow update: if inChat(resource.data) && onlyChanges(['lastMessage', 'lastAt']) && request.resource.data.lastMessage.from == request.auth.uid;
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if inChat(chatOf(cid));
+        allow create: if inChat(chatOf(cid)) && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+          && request.resource.data.at == request.time && request.resource.data.deleted == false
+          && request.resource.data.reactions is map && request.resource.data.reactions.size() == 0;
+        allow update: if inChat(chatOf(cid)) && (
+          onlyChanges(['reactions'])
+          || (resource.data.from == request.auth.uid && onlyChanges(['text', 'deleted', 'file', 'edited']))
+          || (canModerate(chatOf(cid)) && request.resource.data.deleted == true && onlyChanges(['text', 'deleted', 'file', 'edited'])));
+        allow delete: if false;
+      }
+      match /reads/{uid} {
+        allow read: if inChat(chatOf(cid));
+        allow write: if request.auth.uid == uid && request.resource.data.uid == uid && inChat(chatOf(cid));
+      }
+      match /typing/{uid} {
+        allow read: if inChat(chatOf(cid));
+        allow write: if request.auth.uid == uid && inChat(chatOf(cid));
+      }
+    }
+    // My own read marks across every chat (unread badges).
+    match /{path=**}/reads/{uid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ── System ──
+    match /sms_outbox/{id}  { allow read: if isEstate(); allow write: if false; }
+    match /rate_limits/{id} { allow read, write: if false; }
+    // Two-step verification challenges (only code HMACs) and resend state: server only.
+    match /mfa_challenges/{id} { allow read, write: if false; }
+    match /mfa_state/{id}      { allow read, write: if false; }
+    // Terms and Conditions acceptances: append-only, written by the Worker; administrators can read them.
+    match /terms_acceptances/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /audit_logs/{id} {
+      allow read: if isAdmin();
+      allow create: if isStaff() && request.resource.data.actorUid == request.auth.uid && request.resource.data.source == 'client'
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 500;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,62 @@
+PASS  existing: /setup bootstrap creates the first administrator  (200 {"ok":true})
+PASS  existing: admin email+password sign-in works
+PASS  unverified admin: Worker refuses admin routes (401 mfaRequired)  (401 Enter the verification code we sent you to finish signing in.)
+PASS  unverified admin: staff routes refused too  (401)
+PASS  unverified admin: Firestore rules deny reading team records  (403)
+PASS  unverified admin: public settings still readable (no lock-out of public data)  (200)
+PASS  status: unenrolled admin with no number is asked to enrol a phone  ({"verified":false,"enrolled":false,"methods":[],"smsReady":true,"needsPhone":true,"blocked":false,"ttl":300,"resend":60})
+PASS  send: no number given → clear 400  (Enter your mobile number, e.g. 0722 123 456.)
+PASS  send: code sent to the number being enrolled  (200 to=07•• ••• 111)
+PASS  send: OTP is 6 digits and arrives in the SMS text
+PASS  send: response never contains the code
+PASS  storage: challenge stores only an HMAC, never the code
+PASS  storage: SMS outbox keeps the message with the code masked
+PASS  audit: code-sent event recorded without the code
+PASS  resend: cooldown enforced (429 with retryAfter)  (429 Please wait 60 seconds before asking for another code.)
+PASS  verify: invalid code rejected with a safe message  (400 That code is not right or has expired. Check the latest message, or ask for a new code. left=4)
+PASS  verify: unknown challenge gets the same generic message (no enumeration)
+PASS  verify: valid code accepted  (200 undefined)
+PASS  verify: a used code cannot be used again (replay)
+PASS  session: the old (pre-verification) ID token is still refused
+PASS  session: refreshed token lists this session as verified  (mfa=[1796830084] auth_time=1796830084)
+PASS  verified admin: Firestore rules allow team records  (200)
+PASS  enrolment: phone and enrolment stored on the team record  ({"mapValue":{"fields":{"method":{"stringValue":"sms"},"phone":{"stringValue":"+254722000111"},"enrolledAt":{"timestampVa)
+PASS  existing: verified admin can create a team member  (200 undefined)
+PASS  unenrolled member with a number on record: offered SMS to it, no self-enrol  ({"verified":false,"enrolled":false,"methods":[{"id":"sms","label":"Text message","to":"07•• ••• 222"}],"smsReady":true,"needsPhone":false,"blocked":false,"ttl":300,"resend":60})
+PASS  member cannot redirect codes to another number when one is on record  (sent to 254733000222)
+PASS  wrong recipient: another account cannot use someone else's code
+PASS  attempts: after 5 wrong codes the challenge is locked  (Too many wrong codes. Ask for a new code.)
+PASS  attempts: even the right code fails once locked
+PASS  expiry: an expired code is rejected  (That code is not right or has expired. Check the latest message, or ask for a new code.)
+PASS  replay across sessions: code bound to the session that requested it
+PASS  same session: the code works
+PASS  enrolled member: later sign-in verifies (mfa_verified)
+PASS  verified official: status reports verified  ([1796830089,1796830085])
+PASS  claim keeps at most 3 verified sessions  ([1796830089,1796830085])
+PASS  new sign-in session: verification does not carry over
+PASS  new unverified session: Firestore money records refused
+PASS  recovery: reset requires the new number
+PASS  recovery: an admin cannot reset their own verification
+PASS  recovery: admin resets with a new number
+PASS  recovery: verification removed from existing sessions (production also revokes them)  ("no mfa claim")
+PASS  recovery: next code goes to the new number  (254744000333)
+PASS  role restriction: an unverified official cannot use admin routes
+PASS  audit: enrol, verify, failure and reset events recorded
+PASS  existing: verified admin registers a household + resident  (200 undefined)
+PASS  activation: refused without accepting the Terms  (Please tick the box to accept the Terms and Conditions and acknowledge the Privacy Notice.)
+PASS  activation: works with Terms accepted (serial sent by SMS)  (200 undefined)
+PASS  terms: activation acceptance recorded (version, time, account)
+PASS  existing: resident serial sign-in still works (no MFA prompt for residents)  (200 undefined)
+PASS  terms: outdated version refused (409)
+PASS  terms: resident re-acceptance recorded
+PASS  terms: resident can read own acceptance
+PASS  terms: residents cannot read the acceptance log
+PASS  terms: residents cannot edit their acceptance record
+PASS  role restriction: resident cannot read team records
+PASS  application: refused without consent  (Please tick the box to accept the Terms and Conditions and acknowledge the Privacy Notice.)
+PASS  application: refused without the current Terms version  (The Terms and Conditions have changed. Reload the page to read the current version.)
+PASS  application: accepted with consent and version  (200 undefined)
+PASS  terms: application acceptance recorded
+PASS  existing: /api/health
+
+60 passed, 0 failed

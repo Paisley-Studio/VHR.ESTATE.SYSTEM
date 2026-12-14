@@ -1,0 +1,18 @@
+{
+  "name": "vhr-estate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vigilance Homes Residency: estate management system. Public website, resident portal (serial-number sign-in), avenue groups chat, finance with M-Pesa, and the estate + avenue administration. HTML + CSS + JS, Firebase and Cloudflare.",
+  "scripts": {
+    "dev": "wrangler pages dev public --port 8792",
+    "emulators": "firebase emulators:start --project demo-vhr",
+    "check": "node tools/check.mjs",
+    "preview": "node tools/preview.mjs",
+    "deploy": "wrangler pages deploy public --branch production",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0"
+  }
+}

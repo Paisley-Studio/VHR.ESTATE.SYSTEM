@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en-KE">
+<head>
+<meta charset="utf-8">
+<title>Response to the Platform Review · Vigilance Homes Residency</title>
+<meta name="author" content="Paisley Kreatives Agency">
+<link rel="stylesheet" href="response.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-bar"><img src="assets/img/logo-gold.png" alt="Vigilance Homes"><span>10 December 2026</span></div>
+  <div class="top-body">
+    <span class="eyebrow">Vigilance Homes Residency estate platform</span>
+    <h1>Response to the Platform Review</h1>
+    <dl><div><dt>To</dt><dd>Board of Management, Vigilance Homes Residency</dd></div><div><dt>From</dt><dd>Paisley Kreatives Agency</dd></div><div><dt>Platform</dt><dd>vigilance-homes.pages.dev</dd></div></dl>
+  </div>
+  <div class="rule"><i></i><i></i></div>
+</header>
+<main class="doc">
+  <section class="sec" id="errors"><h2>1. Errors in the review</h2><p>The technical findings in the review do not describe our platform. The hosting, software, database, features and security settings it reports are not the ones we built or run. Each point is corrected below.</p>
+<table><colgroup><col style="width:45%"><col style="width:55%"></colgroup><thead><tr><th>The review says</th><th>The fact</th></tr></thead><tbody><tr><td>The platform is hosted on Vercel and built with Next.js</td><td>It runs on <b>Cloudflare</b> with <b>Google Firebase</b>. It is not a Next.js application.</td></tr><tr><td>The database is Supabase</td><td>The database is <b>Google Cloud Firestore</b>, protected by role-based security rules.</td></tr><tr><td>Email is sent through Brevo</td><td>The platform has no Brevo account and sends no marketing email.</td></tr><tr><td>No Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Referrer-Policy or Permissions-Policy; HSTS without includeSubDomains or preload</td><td><b>All set on every page</b>, with HSTS including subdomains and preload. No site can frame our pages.</td></tr><tr><td>The server advertises its framework; no security.txt</td><td>No framework header is sent. security.txt is <b>published</b>.</td></tr><tr><td>No two-factor authentication</td><td>Every administrator, official and avenue admin signs in with a password <b>and an SMS code</b>, every time.</td></tr><tr><td>No privacy link or consent on registration</td><td>Registration has a <b>required consent box</b> linking to the Terms and Conditions and the Privacy Notice. Every acceptance is recorded.</td></tr><tr><td>The privacy notice omits messaging, incidents, payments and SMS</td><td>Our Privacy Notice covers all of them.</td></tr><tr><td>Old practice-election records are retained</td><td>The platform has <b>no election feature</b> and holds no election records.</td></tr><tr><td>Support relies on a single WhatsApp number</td><td>The platform has <b>no WhatsApp support line</b>. Support runs through avenue admins and the estate office.</td></tr><tr><td>The guide panel covers a third of a phone screen</td><td>The assistant is a <b>small "Ask VHR" button</b> that opens only when tapped.</td></tr><tr><td>An unnamed AI provider powers the guide</td><td>In production the assistant answers from built-in estate content and sends nothing to any AI provider.</td></tr><tr><td>No route in for residents without email</td><td>Residents <b>never need email</b>. They sign in with a serial number and phone, and the serial arrives by SMS on any phone.</td></tr></tbody></table></section>
+<section class="sec" id="platform"><h2>2. Our platform meets every point raised</h2><aside class="callout"><h4>https://vigilance-homes.pages.dev</h4><p>This is the Vigilance Homes platform we built and presented. Every item below can be checked on it today, for example with any free security-header checker.</p></aside>
+<table><colgroup><col style="width:55%"><col style="width:45%"></colgroup><thead><tr><th>Requirement in the review</th><th>Status</th></tr></thead><tbody><tr><td>HTTPS, HSTS and all standard security headers; no framework disclosure; security.txt</td><td><b>In place</b></td></tr><tr><td>Two-factor sign-in, mandatory for every administrator</td><td><b>In place</b> (SMS code at every sign-in)</td></tr><tr><td>Rate limiting on registration and sign-in</td><td><b>In place</b> (per visitor and per phone number)</td></tr><tr><td>Spam protection on applications</td><td><b>In place</b> (anti-bot field; every account approved by an admin)</td></tr><tr><td>Residents cannot see other households' records</td><td><b>In place</b> (database security rules, tested)</td></tr><tr><td>Terms and Conditions, Privacy Notice, consent on registration</td><td><b>In place</b>, with each acceptance recorded</td></tr><tr><td>Privacy Notice matching what the platform does</td><td><b>In place</b></td></tr><tr><td>Gate passes usable if the internet is down</td><td><b>In place</b> (passes print or save as PDF and image)</td></tr></tbody></table></section>
+<section class="sec" id="built"><h2>3. How the platform is built</h2><p>Our systems are built on <b>Cloudflare</b> and <b>Google Firebase</b>, the same infrastructure that serves Anthropic (Claude), OpenAI (ChatGPT), Discord and Shopify on Cloudflare, and Google's own cloud behind Firebase. We use these platforms for this and every system we build because of their proven stability, reliability and security.</p>
+<table><colgroup><col style="width:20%"><col style="width:30%"><col style="width:50%"></colgroup><thead><tr><th>Layer</th><th>Technology</th><th>What it gives the estate</th></tr></thead><tbody><tr><td>Website and app</td><td>Cloudflare Pages (global network)</td><td>Fast loading anywhere, HTTPS only, built-in protection against attacks and traffic floods</td></tr><tr><td>Server</td><td>Cloudflare Workers</td><td>Checks every request: who is asking, their role, two-step sign-in and rate limits</td></tr><tr><td>Sign-in</td><td>Google Firebase Authentication</td><td>Secure accounts and sessions; roles can only be set by the server</td></tr><tr><td>Database</td><td>Google Cloud Firestore</td><td>Estate records, guarded by security rules on every read and write</td></tr><tr><td>Files</td><td>Cloudflare R2 (private)</td><td>Photos, documents and voice notes, served only to people allowed to see them</td></tr><tr><td>SMS</td><td>Mobilesasa / Africa's Talking</td><td>Serial numbers, sign-in codes and notices to any phone</td></tr></tbody></table>
+<figure class="fig"><svg viewBox="0 0 720 456" xmlns="http://www.w3.org/2000/svg" font-family="Quicksand, sans-serif" role="img" aria-label="Platform architecture"><defs><marker id="ahn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#01406D"/></marker><marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#01B4BA"/></marker><marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#FF7A0F"/></marker></defs>
+    <text x="20" y="22" font-size="11" font-weight="700" letter-spacing="2" fill="#017A80">PEOPLE</text>
+    <rect x="20" y="34" width="150" height="58" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="95" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Residents</text>
+  <text x="95" y="76" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">serial + phone</text>
+    <rect x="20" y="112" width="150" height="58" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="95" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Estate team</text>
+  <text x="95" y="154" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">password + SMS code</text>
+    <rect x="20" y="190" width="150" height="58" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="95" y="216" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Gatemen</text>
+  <text x="95" y="232" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">gate app</text>
+    <rect x="20" y="268" width="150" height="58" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="95" y="294" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Public visitors</text>
+  <text x="95" y="310" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">website, apply</text>
+    <rect x="215" y="26" width="230" height="376" rx="12" fill="#E3F7F8" stroke="#01B4BA" stroke-width="1.4"/>
+    <text x="330" y="50" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2" fill="#017A80">CLOUDFLARE</text>
+    <rect x="235" y="64" width="190" height="70" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="330" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Pages</text>
+  <text x="330" y="105" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">website, portal, console</text><text x="330" y="119" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">security headers, HTTPS</text>
+    <rect x="235" y="156" width="190" height="126" rx="8" fill="#01406D" stroke="#01406D" stroke-width="1.4"/>
+  <text x="330" y="195" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Worker API  /api</text>
+  <text x="330" y="211" text-anchor="middle" font-size="11" font-weight="600" fill="#C8EEF0">verifies identity &amp; role</text><text x="330" y="225" text-anchor="middle" font-size="11" font-weight="600" fill="#C8EEF0">two-step verification</text><text x="330" y="239" text-anchor="middle" font-size="11" font-weight="600" fill="#C8EEF0">rate limits, audit log</text><text x="330" y="253" text-anchor="middle" font-size="11" font-weight="600" fill="#C8EEF0">all money &amp; resident writes</text>
+    <rect x="235" y="318" width="190" height="62" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="330" y="346" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">R2 private storage</text>
+  <text x="330" y="362" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">photos, documents, voice notes</text>
+    <rect x="490" y="26" width="210" height="232" rx="12" fill="#FFF6EE" stroke="#FF7A0F" stroke-width="1.4"/>
+    <text x="595" y="50" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2" fill="#B4560A">GOOGLE FIREBASE</text>
+    <rect x="508" y="64" width="174" height="66" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="595" y="87" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Authentication</text>
+  <text x="595" y="103" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">accounts, role claims,</text><text x="595" y="117" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">verified-session claim</text>
+    <rect x="508" y="150" width="174" height="92" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="595" y="179" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">Cloud Firestore</text>
+  <text x="595" y="195" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">estate records</text><text x="595" y="209" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">security rules check</text><text x="595" y="223" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">role + verification</text>
+    <rect x="508" y="318" width="174" height="62" rx="8" fill="#fff" stroke="#01406D" stroke-width="1.4"/>
+  <text x="595" y="339" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2236">SMS</text>
+  <text x="595" y="355" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">Mobilesasa relay /</text><text x="595" y="369" text-anchor="middle" font-size="11" font-weight="600" fill="#4D6F86">Africa's Talking</text>
+    
+  <line x1="170" y1="63" x2="233" y2="95" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="170" y1="141" x2="233" y2="105" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="170" y1="219" x2="233" y2="205" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="170" y1="297" x2="233" y2="120" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="330" y1="134" x2="330" y2="154" stroke="#01B4BA" stroke-width="1.6"  marker-end="url(#aht)"/>
+  
+    
+  <line x1="425" y1="200" x2="506" y2="200" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="425" y1="172" x2="506" y2="105" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  
+    
+  <line x1="425" y1="262" x2="506" y2="342" stroke="#FF7A0F" stroke-width="1.6"  marker-end="url(#aho)"/>
+  
+    
+  <line x1="330" y1="282" x2="330" y2="316" stroke="#01B4BA" stroke-width="1.6"  marker-end="url(#aht)"/>
+  
+    
+  <line x1="425" y1="112" x2="506" y2="168" stroke="#01B4BA" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#aht)"/>
+  
+    <g font-size="11" font-weight="700">
+      <line x1="20" y1="428" x2="50" y2="428" stroke="#01406D" stroke-width="1.8"/><text x="58" y="432" fill="#0B2236">HTTPS requests; server calls with its service account (writes, role claims)</text>
+      <line x1="20" y1="444" x2="50" y2="444" stroke="#01B4BA" stroke-width="1.8" stroke-dasharray="5 4"/><text x="58" y="448" fill="#0B2236">app reads, each checked by the security rules</text>
+      <line x1="370" y1="444" x2="400" y2="444" stroke="#FF7A0F" stroke-width="1.8"/><text x="408" y="448" fill="#0B2236">SMS: sign-in codes, serials, notices</text>
+    </g>
+  </svg><figcaption>Figure 1. How the platform fits together. Every change to money, residents or applications passes through the server.</figcaption></figure>
+<h3>How data is handled</h3>
+<ul><li><b>Each person sees only what their role allows.</b> Residents see their own household; avenue admins their avenue; the estate team the estate (table below).</li><li><b>Money and resident records are changed only by the server</b>, after it checks the person's identity and role. No browser can write them directly.</li><li><b>Phone numbers stay private.</b> Neighbours see only a name, photo and house unless a resident chooses to show more. Reports show totals and payment status, never personal details.</li><li><b>Files are private.</b> Uploads are stored in private storage and served only through the server to people allowed to see them.</li><li><b>Every administrative action is logged</b>: who did what and when.</li><li><b>Data is never sold or used for marketing.</b> The estate owns it and can export it at any time.</li></ul>
+<table><colgroup><col style="width:24%"><col style="width:28%"><col style="width:24%"><col style="width:24%"></colgroup><thead><tr><th>Role</th><th>Household &amp; money records</th><th>Visitor passes</th><th>Team, settings &amp; logs</th></tr></thead><tbody><tr><td>Resident</td><td>Own household only</td><td>Own visitors</td><td>None</td></tr><tr><td>Gateman</td><td>None</td><td>Passes expected at the gate</td><td>None</td></tr><tr><td>Avenue admin</td><td>Own avenue</td><td>Own avenue</td><td>Team list</td></tr><tr><td>Estate official</td><td>Whole estate</td><td>Whole estate</td><td>Team list</td></tr><tr><td>Administrator</td><td>Whole estate</td><td>Whole estate</td><td>All, including the activity log</td></tr><tr><td><b>Password entered, code not yet</b></td><td><b>None</b></td><td><b>None</b></td><td><b>None</b></td></tr></tbody></table>
+<h3>Security</h3>
+<ul><li><b>Two-step sign-in</b> for every administrator, official and avenue admin: password plus a 6-digit SMS code that expires in 5 minutes, allows 5 tries and works once.</li><li><b>Codes are never stored</b>: only a one-way fingerprint is kept, out of reach of any browser.</li><li><b>Strict browser protection</b>: Content-Security-Policy, anti-framing, HSTS with preload and the other standard security headers on every page.</li><li><b>Rate limits</b> on sign-in, activation and applications stop guessing and spam.</li><li><b>Team sessions end</b> when the browser tab closes and after 30 minutes without activity.</li><li><b>A public security contact</b> (security.txt) for reporting problems.</li></ul>
+<figure class="fig"><svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" font-family="Quicksand, sans-serif" role="img" aria-label="Two-step sign-in sequence"><defs><marker id="ahn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#01406D"/></marker><marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#01B4BA"/></marker><marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#FF7A0F"/></marker></defs>
+    <rect x="8" y="14" width="164" height="38" rx="8" fill="#01406D"/><text x="90" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">Team member's browser</text><line x1="90" y1="52" x2="90" y2="416" stroke="#9FC3D6" stroke-width="1.2" stroke-dasharray="4 4"/><rect x="188" y="14" width="164" height="38" rx="8" fill="#01406D"/><text x="270" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">Firebase Authentication</text><line x1="270" y1="52" x2="270" y2="416" stroke="#9FC3D6" stroke-width="1.2" stroke-dasharray="4 4"/><rect x="368" y="14" width="164" height="38" rx="8" fill="#01406D"/><text x="450" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">Worker API</text><line x1="450" y1="52" x2="450" y2="416" stroke="#9FC3D6" stroke-width="1.2" stroke-dasharray="4 4"/><rect x="548" y="14" width="164" height="38" rx="8" fill="#01406D"/><text x="630" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">SMS provider → phone</text><line x1="630" y1="52" x2="630" y2="416" stroke="#9FC3D6" stroke-width="1.2" stroke-dasharray="4 4"/>
+    
+  <line x1="90" y1="82" x2="268" y2="82" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  <text x="179" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01406D">1  email + password</text>
+    
+  <line x1="270" y1="108" x2="92" y2="108" stroke="#01B4BA" stroke-width="1.6"  marker-end="url(#aht)"/>
+  <text x="181" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01B4BA">ID token: role, NOT yet verified</text>
+    <rect x="12" y="122" width="156" height="34" rx="6" fill="#FBE9E9"/><text x="90" y="143" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B42F2F">API + rules refuse console</text>
+    
+  <line x1="90" y1="182" x2="448" y2="182" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  <text x="269" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01406D">2  send code (token attached)</text>
+    <rect x="370" y="196" width="160" height="50" rx="6" fill="#E3F7F8"/><text x="450" y="215" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0B2236">random 6 digits; store HMAC</text><text x="450" y="232" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0B2236">bound to account + session</text>
+    
+  <line x1="452" y1="260" x2="628" y2="260" stroke="#FF7A0F" stroke-width="1.6"  marker-end="url(#aho)"/>
+  <text x="540" y="254" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FF7A0F">SMS: code (5 min)</text>
+    
+  <line x1="90" y1="296" x2="448" y2="296" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  <text x="269" y="290" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01406D">3  verify code</text>
+    <rect x="370" y="306" width="160" height="50" rx="6" fill="#E3F7F8"/><text x="450" y="325" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0B2236">expiry, 5 tries, single use,</text><text x="450" y="342" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0B2236">same session, rate limits</text>
+    
+  <line x1="448" y1="372" x2="272" y2="372" stroke="#01406D" stroke-width="1.6"  marker-end="url(#ahn)"/>
+  <text x="360" y="366" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01406D">4  mark session verified (claim)</text>
+    
+  <line x1="270" y1="398" x2="92" y2="398" stroke="#01B4BA" stroke-width="1.6"  marker-end="url(#aht)"/>
+  <text x="181" y="392" text-anchor="middle" font-size="10.5" font-weight="700" fill="#01B4BA">5  refreshed token: verified</text>
+    <rect x="12" y="404" width="156" height="22" rx="6" fill="#E3F4EC"/><text x="90" y="419" text-anchor="middle" font-size="10.5" font-weight="700" fill="#157A55">console opens</text>
+  </svg><figcaption>Figure 2. Two-step sign-in for the estate team. The code is checked on the server and works once.</figcaption></figure></section>
+<section class="sec" id="terms"><h2>4. Service terms</h2><p>The review asked for the proposal to be backed by clear terms. These are ours.</p>
+<table><colgroup><col style="width:26%"><col style="width:74%"></colgroup><thead><tr><th>Item</th><th>Our terms</th></tr></thead><tbody><tr><td>Support hours</td><td>Monday to Friday 08:00 to 17:00, Saturday 09:00 to 13:00 (EAT). Critical faults accepted at any time by phone.</td></tr><tr><td>Response times</td><td>Critical (platform down, nobody can sign in): response within 2 hours, fixed within 1 business day. High (payments or gate not working): 4 hours, fixed within 2 business days. Normal: 1 business day. Low: 2 business days.</td></tr><tr><td>Uptime target</td><td>99.5% per month, excluding announced maintenance.</td></tr><tr><td>Reporting</td><td>A monthly service report: incidents, fixes, updates, backups and costs.</td></tr><tr><td>Backups</td><td>A full export of estate data every month to storage the estate controls, with a test restore twice a year. Daily automatic backups are available on Firebase's paid plan.</td></tr><tr><td>Data ownership</td><td>The estate owns all its data and can get a full export at any time, within 5 business days.</td></tr><tr><td>Data protection</td><td>We act as the estate's data processor under the Data Protection Act, 2019. Data is used only to run the platform, staff are bound by confidentiality, and any breach is reported to the estate within 48 hours.</td></tr><tr><td>External costs</td><td>SMS and any paid third-party usage are charged at cost with invoices, capped at KES 12,000 a year unless the Board approves more.</td></tr><tr><td>Exit</td><td>If the agreement ends, the estate receives a complete data export within 30 days and up to 10 hours of handover support, after which we delete our copy.</td></tr><tr><td>Term and payment</td><td>12 months, renewing yearly unless either side gives 60 days' notice. Invoiced annually in advance, payable within 14 days.</td></tr><tr><td>Liability</td><td>Limited to the fees paid in the previous 12 months. Kenyan law applies.</td></tr></tbody></table></section>
+<section class="sec" id="financials"><h2>5. Financials</h2><h3>Option A: Annual system management</h3>
+<div class="fee"><b>KES 30,000 per year</b><span>KES 2,500 per month · all ten service areas · the terms above</span></div>
+<p>Our annual management fees range from <b>KES 10,000 to KES 100,000</b> per year, depending on the size of the estate and the modules in use. For Vigilance Homes the fee is KES 30,000, made up as follows:</p>
+<table><colgroup><col style="width:72%"><col style="width:28%"></colgroup><thead><tr><th>Service</th><th>Per year</th></tr></thead><tbody><tr><td>Hosting &amp; infrastructure management</td><td>KES 5,000</td></tr><tr><td>Software maintenance &amp; updates</td><td>KES 6,000</td></tr><tr><td>Security &amp; access management</td><td>KES 4,000</td></tr><tr><td>Database &amp; information management</td><td>KES 4,000</td></tr><tr><td>Technical support</td><td>KES 5,000</td></tr><tr><td>Integrations &amp; communication</td><td>KES 3,000</td></tr><tr><td>Performance &amp; deployment management</td><td>KES 3,000</td></tr><tr><td><b>Total</b></td><td><b>KES 30,000</b></td></tr></tbody></table>
+<h3>Option B: One-time purchase</h3>
+<div class="fee"><b>USD 5,000 once</b><span>The full system for the estate's own use · no annual licence fee</span></div>
+<p>The estate receives the complete source code, set up on its own hosting accounts, with deployment documentation and 10 hours of handover support. It may run, host and modify the system for Vigilance Homes. It may not resell it or use it for other estates. Ongoing support after the purchase is optional and quoted separately.</p>
+<p>Under either option, new modules, redesigns, new integrations, translations, hardware and third-party usage costs are quoted separately before any work starts.</p>
+<h3>Acceptance</h3>
+<p>Option chosen:   ☐ A, annual management, KES 30,000 per year     ☐ B, one-time purchase, USD 5,000</p>
+<div class="sign"><div><h4>For Paisley Kreatives Agency</h4><p>Name and title: ____________________</p><p>Signature and date: _________________</p></div><div><h4>For Vigilance Homes Residency</h4><p>Name and title: ____________________</p><p>Signature and date: _________________</p></div></div></section>
+</main>
+</body>
+</html>

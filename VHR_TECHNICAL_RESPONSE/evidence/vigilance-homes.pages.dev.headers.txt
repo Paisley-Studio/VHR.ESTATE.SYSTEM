@@ -1,0 +1,23 @@
+# GET https://vigilance-homes.pages.dev/
+# captured 2026-12-09T15:36:02Z (UTC) with curl -sI
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 15:36:02 GMT
+Content-Type: text/html; charset=utf-8
+Connection: keep-alive
+Access-Control-Allow-Origin: *
+Cache-Control: public, max-age=0, must-revalidate
+ETag: "dc48eb9c5657e93e8b4be98e27d556db"
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Robots-Tag: noindex, nofollow
+content-security-policy: default-src 'self'; script-src 'self' 'sha256-F3qODuy55UEGyjLJQySe3tRzcdVnRPnmD9DNqrXuCvg=' https://www.gstatic.com https://www.googletagmanager.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' https: blob:; connect-src 'self' https://www.gstatic.com http://localhost:* http://127.0.0.1:* https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebaseinstallations.googleapis.com; frame-src https://vigilancehomes-9614c.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+cross-origin-opener-policy: same-origin-allow-popups
+permissions-policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=RFlrt%2FCp3E2FY%2FA%2BeYMyJ0NYWMY1opOvMFenFr%2FjNDjZbfpzviDVJvjtBo2058BTqf5VLtCZEi2L%2FSjKjDSNLAe2n6h1LQxbmiza67xaqb4J2Dpy8RSFlUyNPmpSwzCl87KqlWPUc9InP5tS"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a67515492aff6ae6-GVA
+alt-svc: h3=":443"; ma=86400
+

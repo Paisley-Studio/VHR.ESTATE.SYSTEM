@@ -1,0 +1,130 @@
+/* ── Manual payments: resident proof, estate bank details, admin checks ─────────────────────────── */
+.pay-to { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 12px; border-radius: 10px; background: #E3F7F8; border: 1px solid #C8EEF0; }
+.pay-to > .icon { width: 22px; height: 22px; color: #01406D; flex: none; margin-top: 2px; }
+.pay-to div { display: grid; gap: 2px; font-size: .9rem; }
+.pay-to b { color: #01406D; }
+:root[data-theme="dark"] .pay-to { background: #0D2A40; border-color: #1A3D55; } :root[data-theme="dark"] .pay-to b { color: #7FE0E3; }
+.estate-pay { padding: 14px; border-radius: 10px; border: 1px dashed var(--line); background: var(--pale); }
+.estate-pay h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .95rem; }
+.estate-pay h4 .icon { width: 18px; height: 18px; color: #01406D; }
+.estate-pay .bill { opacity: .85; }
+.estate-pay p { margin: 10px 0 6px; font-size: .88rem; }
+.kv-mini { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); font-size: .88rem; }
+.kv-mini dt { color: var(--ink-3); } .kv-mini dd { margin: 0; }
+.mpesa-ok { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 6px 0 10px; border-radius: 8px; background: #E3F4EC; color: #0E5A3E; font-size: .88rem; }
+.mpesa-ok .icon { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+:root[data-theme="dark"] .mpesa-ok { background: #0F3A34; color: #8EE6C1; }
+.proof-sms { padding: 10px 12px; border-radius: 8px; background: var(--pale); border-left: 3px solid #01B4BA; }
+.proof-sms small { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.proof-sms p { margin: 4px 0 0; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.proof-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
+.proof-checks li { display: flex; gap: 8px; align-items: center; }
+.proof-checks .icon { width: 16px; height: 16px; flex: none; }
+.proof-checks li.ok .icon { color: var(--ok); } .proof-checks li.bad .icon { color: var(--warn); }
+.lbl-icon { display: inline-flex !important; align-items: center; gap: 6px; }
+.lbl-icon .icon { width: 15px; height: 15px; color: #01B4BA; }
+
+/* ── Payment details written by the estate / the avenue (plain text, line breaks kept) ─────────── */
+.pay-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 32px; margin: 2px 0 18px; }
+.card .pay-info { margin: 0; }
+.pay-info > div { border-left: 3px solid var(--c); padding: 2px 0 2px 12px; }
+.pay-info h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .92rem; color: var(--p); }
+.pay-info h4 .icon { width: 17px; height: 17px; color: var(--c); }
+.pay-info p, .pay-info-text { margin: 0; white-space: pre-line; font-size: .88rem; line-height: 1.55; color: var(--ink-2); }
+.pay-to .pay-info-text { margin-top: 6px; font-size: .85rem; }
+:root[data-theme="dark"] .pay-info h4 { color: #7FE0E3; }
+:root[data-theme="dark"] .pay-info p, :root[data-theme="dark"] .pay-info-text { color: var(--ink-2); }
+
+/* ── Month-by-month statement (portal "Levies & payments", console household statement) ───────── */
+.stmt { margin: 0 0 26px; }
+.stmt-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin-bottom: 12px; }
+.stmt-head h3 { margin: 0; font-size: 1.05rem; color: var(--p); }
+.stmt-head p { margin: 2px 0 0; font-size: .85rem; color: var(--ink-3); }
+.stmt-head dl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; }
+.stmt-head dt { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.stmt-head dd { margin: 2px 0 0; font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.stmt-head dd small { display: block; font-weight: 500; font-size: .76rem; color: var(--ink-3); }
+.stmt-head .now dd { color: var(--p); font-size: 1.15rem; }
+.stmt-months { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .stmt-months { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .stmt-months { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
+.stmt-m { width: 100%; height: 100%; display: grid; gap: 3px; align-content: start; text-align: left; padding: 9px 10px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.stmt-m:hover:not(:disabled) { border-color: var(--p); box-shadow: var(--shadow-1); }
+.stmt-m:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.stmt-m:disabled { cursor: default; opacity: .6; }
+.stmt-m.s-paid { --sc: var(--ok); } .stmt-m.s-partial { --sc: #E08A1E; } .stmt-m.s-unpaid { --sc: var(--bad); } .stmt-m.s-none { --sc: var(--line); background: var(--bg); } .stmt-m.s-upcoming { --sc: var(--line); background: var(--bg); }
+.stmt-m .mm { font-weight: 800; font-size: .95rem; }
+.stmt-m .st { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; background: none !important; padding: 0 !important; border: 0 !important; }
+.stmt-m .st .icon { width: 13px; height: 13px; }
+.stmt-m .st.tone-ok { color: var(--ok); } .stmt-m .st.tone-warn { color: var(--warn); } .stmt-m .st.tone-bad { color: var(--bad); } .stmt-m .st.tone-mute { color: var(--ink-3); }
+.stmt-m .pd { font-size: .78rem; color: var(--ink-2); } .stmt-m .pd b { font-variant-numeric: tabular-nums; } .stmt-m .pd i { color: var(--ink-3); font-style: normal; }
+.stmt-m .bl { font-size: .74rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.stmt-m .pn { display: inline-flex; align-items: center; gap: 3px; font-size: .7rem; color: var(--warn); } .stmt-m .pn .icon { width: 12px; height: 12px; }
+.stmt-oneoff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 10px 0 0; font-size: .82rem; color: var(--ink-3); }
+.stmt-oneoff .icon { width: 15px; height: 15px; }
+.stmt-detail h4 { margin: 18px 0 8px; font-size: .9rem; color: var(--p); }
+.sd-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
+@media (max-width: 480px) { .sd-sum { grid-template-columns: 1fr 1fr; } }
+.sd-sum small { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.sd-sum b { display: block; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.sd-sum span { font-size: .78rem; } .sd-sum .tone-ok { color: var(--ok); } .sd-sum .tone-bad { color: var(--bad); } .sd-sum .tone-warn { color: var(--warn); } .sd-sum .tone-mute { color: var(--ink-3); }
+.sd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .88rem; }
+.sd-list li { display: flex; gap: 8px; align-items: flex-start; } .sd-list .icon { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--ok); }
+.stmt-pay { padding: 10px 0 12px; border-top: 1px solid var(--line-2); }
+.stmt-pay:first-of-type { border-top: 0; }
+.sp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .sp-top > b { font-size: 1.05rem; font-variant-numeric: tabular-nums; } .sp-top > span { color: var(--ink-2); font-size: .88rem; } .sp-top > :last-child { margin-left: auto; }
+.sp-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 8px 0; font-size: .85rem; } .sp-kv dt { color: var(--ink-3); } .sp-kv dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ── Resident sign-in: the serial this phone remembers, inline text buttons ────────────────────── */
+.remembered { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; background: var(--ice); border-left: 3px solid #01B4BA; }
+.remembered > .icon { width: 22px; height: 22px; color: var(--p); flex: none; }
+.remembered small { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.remembered b { font-size: 1.1rem; letter-spacing: .04em; color: var(--p); }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--p); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+:root[data-theme="dark"] .link-btn, :root[data-theme="dark"] .remembered b { color: #7FE0E3; }
+
+/* Reports: avenue and month cards (plain boxes), the register table, export buttons */
+.export-bar { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.export-bar .btn { border-radius: 4px; }
+.rp-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .86rem; color: var(--ink-3); margin-bottom: 12px; }
+.rp-crumb b { color: var(--ink); }
+.rp-h { font-size: 1.08rem; margin: 18px 0 8px; } .rp-h small { font-weight: 500; color: var(--ink-3); font-size: .8rem; margin-left: 6px; }
+.rp-bar .rp-h { margin: 6px 0; }
+.rp-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.rp-card { width: 100%; height: 100%; display: grid; gap: 6px; align-content: start; text-align: left; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.rp-card:hover { border-color: var(--p); box-shadow: var(--shadow-1); }
+.rp-card:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.rp-card.mine { background: var(--ice, #EEF6FB); }
+.rp-t { font-weight: 800; font-size: 1rem; } .rp-t em { font-style: normal; font-size: .7rem; font-weight: 700; color: var(--p); margin-left: 4px; }
+.rp-l { display: flex; justify-content: space-between; gap: 8px; font-size: .84rem; color: var(--ink-2); } .rp-l b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.rp-s { font-size: .74rem; color: var(--ink-3); }
+.neg { color: #C62828 !important; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); color: var(--ink-2); padding: 7px 12px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.seg button.on { background: #01406D; color: #fff; }
+.table.register th small { display: block; font-weight: 500; color: #C62828; text-transform: none; letter-spacing: 0; }
+.table.register tfoot td { font-weight: 800; border-top: 2px solid var(--ink); background: var(--bg); }
+@media (max-width: 560px) { .rp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rp-card { padding: 11px; } .page-head .export-bar { width: 100%; } }
+
+/* Report cards in the brand colours: navy cards, light text, teal for your own avenue */
+.rp-card { background: #01406D; border-color: #01406D; color: #fff; box-shadow: 0 6px 18px -10px rgba(1, 64, 109, .55); }
+.rp-card:hover { background: #024E84; border-color: #01B4BA; box-shadow: 0 10px 24px -12px rgba(1, 64, 109, .7); }
+.rp-card .rp-t { color: #fff; }
+.rp-card .rp-l { color: #B9D4E6; } .rp-card .rp-l b { color: #fff; }
+.rp-card .rp-s { color: #8FC1DA; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.rp-card .neg { color: #FFA8A8 !important; }
+.rp-card.mine { background: #01B4BA; border-color: #01B4BA; }
+.rp-card.mine:hover { background: #02A3A9; }
+.rp-card.mine .rp-t em { color: #01406D; background: #fff; padding: 1px 6px; border-radius: 3px; }
+.rp-card.mine .rp-l { color: #E3FAFB; } .rp-card.mine .rp-s { color: #EFFFFF; border-top-color: rgba(1, 64, 109, .2); }
+.rp-card.mine .neg { color: #7A0C0C !important; }
+.rp-card:focus-visible { outline: 3px solid #01B4BA; }
+
+/* Payment calendar months: soft brand tints by state instead of bare white boxes */
+.stmt-m.s-paid { background: #E6F7F8; border-color: #9EDFE2; }
+.stmt-m.s-partial { background: #EEF4F9; border-color: #C4D6E6; }
+.stmt-m.s-unpaid { background: #fff; border-color: #C4D6E6; }
+.stmt-m .mm { color: #01406D; }
+:root[data-theme="dark"] .stmt-m.s-paid { background: rgba(1, 180, 186, .14); border-color: rgba(1, 180, 186, .4); }
+:root[data-theme="dark"] .stmt-m.s-partial, :root[data-theme="dark"] .stmt-m.s-unpaid { background: rgba(1, 64, 109, .25); border-color: rgba(185, 212, 230, .25); }
+:root[data-theme="dark"] .stmt-m .mm { color: #CFE6F5; }

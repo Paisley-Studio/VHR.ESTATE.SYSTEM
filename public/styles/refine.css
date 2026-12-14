@@ -1,0 +1,113 @@
+/* ── Refinements, loaded last ──────────────────────────────────────────────────────────────────────
+   1. Buttons everywhere take the resident sign-in button's shape: rectangular with softly rounded
+      corners (no ovals). Chips and bars that sat beside them follow.
+   2. Emerald (from the emerald + gold palette) as a spice accent beside charcoal + ice blue.
+   3. Home hero: smaller type and image, no background panel.
+   4. Gate section: photo edge to edge on the left, square corners, nothing floating around it.
+   5. Contact: compact cards and form.
+   6. Console: rectangular KPI tiles (no circles). */
+
+:root { --emerald: #017A80; --emerald-2: #01B4BA; --emerald-soft: #E0F7F8; --btn-r: 8px; }
+:root[data-theme="dark"] { --emerald-soft: #0A2E33; }
+
+/* 1 ── Buttons and button-like controls ─────────────────────────────────────────────────────────── */
+.pill { height: 44px; padding: 0 22px; border-radius: var(--btn-r); font-weight: 700; }
+.pill-sm { height: 36px; padding: 0 16px; border-radius: 7px; }
+.pill:hover { transform: translateY(-2px); }
+.to-top { border-radius: 12px; }
+.feat-pill { border-radius: 20px; }
+.feat-pill > div { border-radius: 14px; }
+.feat-pill span { border-radius: 12px !important; }
+.show-bar { border-radius: 14px; }
+.sb-btn, .sb-go, .spot-btn { border-radius: var(--btn-r); }
+.fame-filters button { border-radius: var(--btn-r); }
+.demo-kicker, .spot-cat { border-radius: var(--btn-r); }
+.demo-kicker .icon, .spot-cat .icon { border-radius: 6px; }
+.sc-cat { border-radius: 7px; } .sc-cat .icon { border-radius: 5px; }
+.spot-medal { border-radius: 12px; } .spot-medal .icon { border-radius: 8px; }
+.show-cta { border-radius: var(--btn-r); }
+.check-grid li { border-radius: 10px; }
+.blob-badge, .avatars { border-radius: 14px; }
+.blob-badge .icon { border-radius: 8px; }
+.site-drawer .pill, .cta-band .pill { border-radius: var(--btn-r); }
+
+/* 2 ── Emerald accents ──────────────────────────────────────────────────────────────────────────── */
+.eyebrow { color: var(--emerald); }
+:root[data-theme="dark"] .eyebrow { color: #5CD6A5; }
+.eyebrow-gold { color: var(--gold); }
+.hl, .hero-copy h1 .hl, .page-hero h1 .hl { color: var(--emerald); }
+:root[data-theme="dark"] .hl { color: #5CD6A5; }
+.check-grid .icon, .demo-points .icon, .gate-list .icon { color: var(--emerald); }
+:root[data-theme="dark"] .check-grid .icon, :root[data-theme="dark"] .demo-points .icon, :root[data-theme="dark"] .gate-list .icon { color: #5CD6A5; }
+.stat-ic { background: rgba(1, 180, 186, .3); color: var(--gold-soft); }
+.site-appt { background: var(--emerald); border-color: var(--emerald); }
+.site-appt:hover { background: #015E62; border-color: #015E62; box-shadow: 0 14px 30px -12px rgba(1, 122, 128, .7); }
+.cta-band::before { background: rgba(1, 180, 186, .35); }
+.site-foot { border-top: 3px solid transparent; border-image: linear-gradient(90deg, var(--emerald), var(--gold), var(--p)) 1; }
+.site-foot h6 { color: #fff; }
+.site-foot h6::after { content: ''; display: block; width: 26px; height: 2px; margin-top: 8px; background: var(--emerald-2); }
+.foot-avenues h6::after { display: none; }
+.feat-pill > div:hover span { background: var(--emerald-2); color: #fff; }
+.gate-text h2 i { color: var(--emerald); }
+.fs-ic { color: var(--emerald); }
+.fame-steps small { color: var(--emerald); }
+.av-meta .icon { color: var(--emerald-2); }
+.sec-head h2::after { content: ''; display: block; width: 44px; height: 3px; margin: 14px auto 0; border-radius: 2px; background: linear-gradient(90deg, var(--emerald), var(--gold)); }
+
+/* 3 ── Home hero: smaller type and image, no background panel ─────────────────────────────────── */
+.vhr-hero { min-height: max(600px, min(84vh, 720px)); }
+.vhr-hero .hero-copy { max-width: min(520px, 48vw); }
+.vhr-hero .hero-copy h1 { font-size: clamp(2.2rem, 4.1vw, 3.3rem); line-height: 1.08; margin: 12px 0 14px; }
+.vhr-hero .hero-copy p { font-size: 1rem; line-height: 1.7; }
+.hero-panel { display: none; }
+.hero-disc { right: max(-40px, -3vw); top: 112px; width: min(38vw, 500px); padding: 10px; }
+.hero-proof { margin-top: 28px; }
+@media (max-width: 960px) {
+  .vhr-hero { min-height: 0; }
+  .hero-media { height: min(76vw, 420px); }
+  .hero-disc { top: 0; right: 50%; transform: translateX(50%); width: min(76vw, 420px); }
+  .vhr-hero .hero-copy { max-width: none; }
+}
+
+/* 4 ── Gate: photo edge to edge on the left, square corners, no floating bubbles ───────────────── */
+.gate-sec { padding-left: 0; padding-right: 0; }
+.gate-bleed { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(30px, 5vw, 72px); align-items: center; }
+.gate-bleed .gate-pic { margin: 0; aspect-ratio: 1448 / 1086; border-radius: 0; overflow: hidden; box-shadow: none; }
+.gate-bleed .gate-pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.4s var(--ease-out); }
+.gate-bleed:hover .gate-pic img { transform: scale(1.03); }
+.gate-bleed .gate-text { padding-right: max(16px, calc((100vw - 1160px) / 2)); }
+.gate-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.gate-list li { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: .92rem; padding-bottom: 10px; border-bottom: 1px solid var(--line-2); }
+.gate-list .icon { width: 18px; height: 18px; flex: none; }
+@media (max-width: 960px) {
+  .gate-bleed { grid-template-columns: minmax(0, 1fr); }
+  .gate-bleed .gate-text { padding: 0 16px; }
+}
+@media (max-width: 520px) { .gate-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* 5 ── Contact: compact cards and form ─────────────────────────────────────────────────────────── */
+.contact-grid { max-width: 1020px; margin-inline: auto; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(20px, 3vw, 32px); }
+.form-card { padding: clamp(18px, 2.4vw, 26px); border-radius: 16px; }
+.form-card h2 { font-size: 1.2rem; }
+.form-card .lede { font-size: .9rem; margin: 4px 0 14px; }
+.contact-cards { gap: 10px; }
+.connect-card { padding: 18px; border-radius: 16px; gap: 8px; }
+.connect-card h3 { font-size: 1rem; }
+.cc-row { padding: 9px 12px; border-radius: 10px; gap: 10px; }
+.cc-row > .icon { width: 18px; height: 18px; }
+.cc-row b { font-size: .88rem; } .cc-row span { font-size: .78rem; }
+.c-card { padding: 10px 14px; border-radius: 12px; gap: 12px; }
+.c-card .q-icon { width: 36px; height: 36px; border-radius: 9px; }
+.c-card .q-icon .icon { width: 17px; height: 17px; }
+.c-card b { font-size: .88rem; } .c-card span { font-size: .78rem; }
+.hours-mini { border-radius: 14px; }
+
+/* 6 ── Console: rectangular KPI tiles ──────────────────────────────────────────────────────────── */
+.kpi { border-radius: var(--r-lg); padding: 13px 15px; border-top: 3px solid var(--k, var(--ice)); }
+.kpi::after { display: none; }
+.kpi b { font-size: 1.4rem; }
+.kpi.dark { border-top-color: var(--emerald-2); }
+.welcome .btn-lg { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .25); color: #fff; }
+.welcome .btn-lg:hover { background: #fff; color: var(--d); border-color: #fff; }
+.feat-pill > div > span::after { border-radius: 12px; }
+.fs-ic, .fs-ic::after { border-radius: 12px; }

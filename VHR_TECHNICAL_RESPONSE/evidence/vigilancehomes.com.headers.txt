@@ -1,0 +1,12 @@
+# GET https://vigilancehomes.com/
+# captured 2026-12-09T15:36:04Z (UTC) with curl -sI
+HTTP/1.1 308 Permanent Redirect
+Cache-Control: public, max-age=0, must-revalidate
+Content-Type: text/plain
+Date: Wed, 09 Dec 2026 15:36:05 GMT
+Location: https://www.vigilancehomes.com/
+Refresh: 0;url=https://www.vigilancehomes.com/
+Server: Vercel
+Strict-Transport-Security: max-age=63072000
+X-Vercel-Id: cdg1::rxgrx-1796830565709-e96af8cbed9a
+

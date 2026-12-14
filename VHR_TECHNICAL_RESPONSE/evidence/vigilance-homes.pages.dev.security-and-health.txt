@@ -1,0 +1,11 @@
+# GET https://vigilance-homes.pages.dev/.well-known/security.txt  captured 2026-12-09T15:36:08Z
+# Vigilance Homes Residency estate platform: reporting security vulnerabilities (RFC 9116).
+# Please report privately and do not test against residents' data. Good-faith reports are welcomed.
+Contact: mailto:info@paisleystudio.online
+Expires: 2027-12-09T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://vigilance-homes.pages.dev/.well-known/security.txt
+Policy: https://vigilance-homes.pages.dev/terms#report
+
+# GET /api/health
+{"ok":true,"projectId":"vigilancehomes-9614c","emulator":false,"credentials":true,"storage":true,"mpesa":false,"sms":true,"push":true}
