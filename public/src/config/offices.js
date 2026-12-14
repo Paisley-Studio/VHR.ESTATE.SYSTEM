@@ -22,9 +22,9 @@ export const AREAS = [
     view: { read: ['bank_txns', 'bank_imports', 'households', 'residents', 'payments'] },
     edit: { routes: ['POST /admin/bank/import', 'POST /admin/bank/txns/:id/allocate', 'POST /admin/bank/allocate', 'POST /admin/bank/txns/:id/assign', 'POST /admin/bank/txns/:id/exclude', 'POST /admin/bank/txns/:id/reopen', 'POST /admin/recon/rescan', FILES] } },
   { id: 'balances', group: 'Money', label: 'Balances & arrears', hint: 'Who owes what, month by month; edit a household’s bills, payments and credit',
-    pages: [{ key: 'arrears', label: 'Balances & arrears', icon: 'chart-pie', module: 'admin/arrears' }],
-    view: { read: ['bills', 'households', 'payments', 'residents'] },
-    edit: { routes: ['PATCH /admin/bills/:id', 'POST /admin/bills', 'POST /admin/payments/:id/edit', 'POST /admin/households/:id/credit'] },
+    pages: [{ key: 'arrears', label: 'Balances & arrears', icon: 'chart-pie', module: 'admin/arrears' }, { key: 'opening', label: 'Opening balances', icon: 'lock', module: 'admin/opening' }],
+    view: { read: ['bills', 'households', 'payments', 'residents'], routes: ['GET /admin/opening-balances'] },
+    edit: { routes: ['PATCH /admin/bills/:id', 'POST /admin/bills', 'POST /admin/payments/:id/edit', 'POST /admin/households/:id/credit', 'POST /admin/opening-balances', 'POST /admin/opening-balances/lock'] },
     delete: { routes: ['DELETE /admin/bills/:id', 'POST /admin/payments/:id/void'] } },
   { id: 'expenses', group: 'Money', label: 'Expenses & budgets', hint: 'Spending by category against the budget',
     pages: [{ key: 'expenses', label: 'Expenses & budgets', icon: 'banknote', module: 'admin/finance' }],
@@ -127,7 +127,7 @@ export const DEFAULT_LEADERSHIP = {
 };
 
 // Console addresses an office may not take (its address is /admin/<office>).
-export const RESERVED = ['signin', 'reports', 'avenues', 'households', 'residents', 'applications', 'billing', 'payments', 'receipts', 'bank', 'arrears', 'expenses',
+export const RESERVED = ['signin', 'reports', 'avenues', 'households', 'residents', 'applications', 'billing', 'payments', 'receipts', 'bank', 'arrears', 'opening-balances', 'expenses',
   'security-ops', 'leaders', 'waste', 'maintenance', 'utilities', 'projects', 'contractors', 'visitors', 'visit-records', 'gatemen', 'complaints', 'announcements',
   'outbox', 'stars', 'documents', 'chat', 'team', 'dataset', 'settings', 'site-security', 'activity', 'account', 'leadership', 'office', 'portal', 'gate'];
 export const OFFICE_ICONS = ['landmark', 'shield-check', 'notebook-pen', 'construction', 'scale', 'file-search', 'heart-handshake', 'crown', 'users-round', 'megaphone', 'wrench', 'hand-coins', 'shield', 'award', 'folder-open', 'message-square', 'trash-2', 'droplet', 'briefcase', 'star'];

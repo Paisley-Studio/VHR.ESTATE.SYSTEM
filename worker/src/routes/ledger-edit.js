@@ -14,8 +14,12 @@
 import { HttpError } from '../lib/http.js';
 import { text, num, isMonth, isDay, money, auditEntry } from '../lib/util.js';
 import { scopeOf } from '../lib/ledger.js';
+import { assertOpeningOpen } from './opening.js';
 
 const r2 = (x) => Math.round(x * 100) / 100;
+// Brought-forward bills are opening balances: frozen while Finance has them locked (see opening.js).
+const LOCKED = 'This is an opening balance (brought forward) and opening balances are locked. An estate administrator can unlock them in Console → Site security.';
+const isLocked = (db) => assertOpeningOpen(db).then(() => false, (e) => (e.status === 423 ? true : Promise.reject(e)));
 const stateOf = (amount, paid) => (paid >= amount ? 'paid' : paid > 0 ? 'partial' : 'unpaid');
 const creditKey = (scope) => (scope === 'avenue' ? 'creditAvenue' : 'creditEstate');
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
@@ -74,9 +78,11 @@ export default function register(add) {
   // ── One bill ──────────────────────────────────────────────────────────────
   add('PATCH', '/admin/bills/:id', async ({ db, params, body, user }) => {
     const reason = why(body);
+    const locked = await isLocked(db);
     const b0 = await db.transaction(async (t) => {
       const b = await t.get(`bills/${text(params.id, 120)}`);
       if (!b) throw new HttpError(404, 'Bill not found.');
+      if (b.carried && locked) throw new HttpError(423, LOCKED);
       const home = await t.get(`households/${b.household}`);
       const ck = creditKey(scopeOf(b.type));
       const amount = body.amount !== undefined && body.amount !== '' ? num(body.amount, { min: 0 }) : b.amount;
@@ -99,6 +105,7 @@ export default function register(add) {
 
   add('POST', '/admin/bills', async ({ db, body, user }) => {
     const reason = why(body);
+    if (body.carried) await assertOpeningOpen(db);
     const type = TYPES.includes(body.type) ? body.type : 'estate';
     if (!isMonth(body.period)) throw new HttpError(400, 'Choose the month the bill belongs to.');
     const amount = num(body.amount, { min: 1 });
@@ -124,9 +131,11 @@ export default function register(add) {
   add('DELETE', '/admin/bills/:id', async ({ db, params, url, user }) => {
     const reason = text(url.searchParams.get('reason'), 200);
     if (!reason) throw new HttpError(400, 'Say why you are removing this bill (it goes in the activity log).');
+    const locked = await isLocked(db);
     const b = await db.transaction(async (t) => {
       const bill = await t.get(`bills/${text(params.id, 120)}`);
       if (!bill) throw new HttpError(404, 'Bill not found.');
+      if (bill.carried && locked) throw new HttpError(423, LOCKED);
       const home = await t.get(`households/${bill.household}`);
       const ck = creditKey(scopeOf(bill.type));
       t.delete(`bills/${bill.id}`);

@@ -128,3 +128,32 @@
 :root[data-theme="dark"] .stmt-m.s-paid { background: rgba(1, 180, 186, .14); border-color: rgba(1, 180, 186, .4); }
 :root[data-theme="dark"] .stmt-m.s-partial, :root[data-theme="dark"] .stmt-m.s-unpaid { background: rgba(1, 64, 109, .25); border-color: rgba(185, 212, 230, .25); }
 :root[data-theme="dark"] .stmt-m .mm { color: #CFE6F5; }
+
+/* ── Opening balances (admin/opening.js) ──────────────────────────────────────────────────────────── */
+.ob-sheet { position: relative; }
+.ob-table td { vertical-align: middle; }
+.ob-input { width: 9.5rem; text-align: right; margin-left: auto; }
+.ob-input.is-neg { color: #B42318; }
+.ob-input.is-changed { border-color: var(--orange, #FF7A0F); box-shadow: 0 0 0 3px rgba(255, 122, 15, .16); }
+.ob-table .neg { color: #B42318; font-weight: 600; }
+.ob-table .pos { color: #0E8A5F; font-weight: 600; }
+.ob-savebar { position: sticky; bottom: 14px; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 14px; padding: 10px 14px; border-radius: 14px; background: var(--white, #fff); box-shadow: 0 14px 34px -14px rgba(1, 27, 46, .45); }
+.ob-savebar[hidden] { display: none; }
+.ob-savebar [data-count] { margin-right: auto; font-weight: 600; }
+.ob-banner { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; padding: 16px 18px; border-radius: 14px; background: #011B2E; color: #D6F2F3; }
+.ob-banner b { color: #fff; }
+.ob-banner p { margin: 4px 0 0; font-size: .9rem; }
+.ob-banner a { color: #F5C46B; }
+/* Locked: a dark sheet over the figures. They stay readable; nothing under it can be clicked or typed in. */
+.ob-sheet.is-locked { background: #0B2236; border-radius: 0 0 16px 16px; }
+.ob-sheet.is-locked .table { color: #D9E7F0; }
+.ob-sheet.is-locked .table th { color: #9FB8C9; background: transparent; }
+.ob-sheet.is-locked .table td, .ob-sheet.is-locked .table th { border-color: rgba(214, 242, 243, .1); }
+.ob-sheet.is-locked .muted { color: #8FA8BA !important; }
+.ob-sheet.is-locked .ob-input:disabled { background: rgba(255, 255, 255, .06); border-color: transparent; color: #fff; opacity: 1; -webkit-text-fill-color: currentColor; }
+.ob-sheet.is-locked .ob-input.is-neg { color: #FF9C8F; }
+.ob-sheet.is-locked .neg { color: #FF9C8F !important; }
+.ob-sheet.is-locked .pos { color: #7FE0B4; }
+.ob-sheet.is-locked::after { content: ''; position: absolute; inset: 0; z-index: 2; background: rgba(1, 27, 46, .28); cursor: not-allowed; border-radius: inherit; }
+.ob-lockmark { position: absolute; top: 12px; right: 16px; z-index: 3; display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; background: #F5C46B; color: #011B2E; font-weight: 700; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
+.ob-lockmark svg { width: 14px; height: 14px; }

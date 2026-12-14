@@ -16,6 +16,16 @@ const SETUP = {
   warnEnable: 'Re-enabling the setup page reopens a door for creating an administrator. The setup secret is still required and setup refuses to run twice, but only do this if your developer asks you to.',
 };
 
+// Finance → Opening balances: once Finance locks them they are read-only (dark) everywhere. Unlocking is
+// only here, for an administrator, when a correction is genuinely needed; lock them again afterwards.
+const OPENING = {
+  key: 'openingLocked', icon: 'lock', title: 'Opening balances (Finance)',
+  text: 'The balances each household brought into the books. While locked, the Opening balances page is read-only with its figures still visible, and nobody can change, add or remove a brought-forward bill. Unlock only to make a correction, then lock again. Each year after the first carries its closing balances forward by itself.',
+  onLabel: 'Locked (read-only)', offLabel: 'Editing enabled', disableText: 'Disable editing (lock)', enableText: 'Enable editing (unlock)',
+  warnEnable: 'Unlocking lets Finance and the estate team change opening balances and brought-forward bills again. Every change is recorded in the activity log with a reason. Lock them again as soon as the correction is made.',
+};
+const SWITCHES = [SETUP, OPENING];
+
 export default async function siteSecurity({ el }) {
   const root = el.appendChild(document.createElement('div'));
   mount(root, html`${pageHead({ title: 'Site security', icon: 'shield-check', lede: 'Control the doors into the estate system. Every change here is recorded in the activity log.' })}<div data-body><div class="loading"><div class="spinner"></div></div></div>`);
@@ -33,13 +43,14 @@ export default async function siteSecurity({ el }) {
         <span class="sec-score">${icon(locked ? 'shield-check' : 'shield-alert')}<b>${score}/2</b><small>checks passed</small></span>
       </div>
       <div class="stack">
-        <section class="card sec-switch">
+        ${SWITCHES.map((S) => { const on = sec[S.key] === true; return html`<section class="card sec-switch">
           <div class="card-body row" style="align-items:flex-start;gap:16px">
-            <span class="page-icon">${icon(SETUP.icon)}</span>
-            <div class="grow"><h3 style="font-size:1rem">${SETUP.title} ${locked ? badge(SETUP.onLabel, 'ok') : badge(SETUP.offLabel, 'bad')}</h3><p class="small muted" style="margin-top:6px;max-width:80ch">${SETUP.text}</p></div>
-            <button class="btn ${locked ? '' : 'btn-primary'}" data-switch data-to="${locked ? '' : '1'}">${locked ? SETUP.enableText : SETUP.disableText}</button>
+            <span class="page-icon">${icon(S.icon)}</span>
+            <div class="grow"><h3 style="font-size:1rem">${S.title} ${on ? badge(S.onLabel, 'ok') : badge(S.offLabel, S === OPENING ? 'warn' : 'bad')}</h3><p class="small muted" style="margin-top:6px;max-width:80ch">${S.text}</p>
+              ${S === OPENING && sec.openingLockedBy ? html`<p class="tiny muted">${on ? 'Locked' : 'Unlocked'} by ${sec.openingLockedBy} · ${fmtDateTime(sec.openingLockedAt)} · <a href="/admin/opening-balances">Open the opening balances</a></p>` : ''}</div>
+            <button class="btn ${on ? '' : 'btn-primary'}" data-switch="${S.key}" data-to="${on ? '' : '1'}">${on ? S.enableText : S.disableText}</button>
           </div>
-        </section>
+        </section>`; })}
         <div class="grid grid-2">
           ${card({ title: 'Who can sign in to the console', icon: 'users-round', actions: html`<a class="btn btn-sm" href="/admin/team">Manage team</a>`, body: html`
             <ul class="sec-list">
@@ -71,10 +82,15 @@ export default async function siteSecurity({ el }) {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-switch]');
     if (!b) return;
+    const S = SWITCHES.find((x) => x.key === b.dataset.switch) || SETUP;
     const value = b.dataset.to === '1';
-    if (!value && !await confirmDialog({ title: `${SETUP.enableText}?`, text: SETUP.warnEnable, confirmLabel: SETUP.enableText, danger: true })) return;
+    if (!value && !await confirmDialog({ title: `${S.enableText}?`, text: S.warnEnable, confirmLabel: S.enableText, danger: true })) return;
     busy(b, async () => {
-      try { await api.post('/admin/security', { setupDisabled: value }); toast(`Setup page ${value ? 'disabled' : 'enabled'}.`); await load(); } catch (err) { toastError(err); }
+      try {
+        await api.post('/admin/security', { [S.key]: value });
+        toast(S === OPENING ? `Opening balances ${value ? 'locked' : 'unlocked for editing'}.` : `Setup page ${value ? 'disabled' : 'enabled'}.`);
+        await load();
+      } catch (err) { toastError(err); }
     });
   });
   await load();

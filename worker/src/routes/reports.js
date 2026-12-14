@@ -99,8 +99,10 @@ async function latestBilled(db) {
 const periodFrom = async (db, url) => (isMonth(url.searchParams.get('period')) ? url.searchParams.get('period') : latestBilled(db));
 
 // ── Registers (like the committee's sheets): No · Name · Opening balance · Paid this year · Expected
-// to date · Balance (negative = deficit). Balances follow the ledger: opening (2025 brought forward,
-// or credit) + money received this year − levies billed this year up to the month.
+// to date · Balance (negative = deficit). Balances follow the ledger: opening + money received this year
+// − levies billed this year up to the month. The opening balance is last year's closing balance: the
+// balance brought into the first year (brought-forward bills, opening credit) plus everything received
+// before this year, minus everything billed before it. So each new year starts from where the last ended.
 const yearOf = (url, fallback) => (/^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : fallback.slice(0, 4));
 const scopeParam = (url) => (url.searchParams.get('scope') === 'avenue' ? 'avenue' : 'estate');
 const nameOf = (h) => h.headName || h.sheetName || '-';
@@ -126,7 +128,8 @@ function registerRows({ homes, bills, pays }, scope, period) {
   return homes.map((h) => {
     const bl = B[h.id] || []; const pl = P[h.id] || [];
     const carried = bl.filter((b) => b.carried || b.period < start);
-    const opening = Math.round((Number(h.openingCredit?.[scope]) || 0) - sumOf(carried, (b) => b.amount));
+    const paidBefore = sumOf(pl.filter((p) => paidMonth(p) < start), (p) => p.amount);
+    const opening = Math.round(((Number(h.openingCredit?.[scope]) || 0) - sumOf(carried, (b) => b.amount) + paidBefore) * 100) / 100;
     const expected = sumOf(bl.filter((b) => !b.carried && b.period >= start && b.period <= period), (b) => b.amount);
     const paid = sumOf(pl.filter((p) => { const m = paidMonth(p); return m >= start && m <= period; }), (p) => p.amount);
     return { id: h.id, no: h.house, name: nameOf(h), opening, paid, expected, balance: Math.round((opening + paid - expected) * 100) / 100, billed: bl.length > 0 };

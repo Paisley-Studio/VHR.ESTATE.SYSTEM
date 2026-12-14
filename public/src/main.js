@@ -71,6 +71,7 @@ const routes = [
   { path: '/admin/receipts/:id', load: site('receipt'), area: 'admin', nav: 'payments', title: 'Receipt' },
   { path: '/admin/bank', load: admin('bank'), area: 'admin', nav: 'bank', title: 'Bank statements', estate: true },
   { path: '/admin/arrears', load: admin('arrears'), area: 'admin', nav: 'arrears', title: 'Balances & arrears' },
+  { path: '/admin/opening-balances', load: admin('opening'), area: 'admin', nav: 'opening-balances', title: 'Opening balances', estate: true },
   { path: '/admin/expenses', load: admin('finance'), area: 'admin', nav: 'expenses', title: 'Expenses & budgets' },
   { path: '/admin/security-ops', load: admin('security'), area: 'admin', nav: 'security-ops', title: 'Guards & incidents', estate: true },
   { path: '/admin/leaders', load: admin('leaders'), area: 'admin', nav: 'leaders', title: 'Estate leaders', estate: true },

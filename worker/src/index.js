@@ -31,6 +31,7 @@ import terms from './routes/terms.js';
 import offices, { actAsOffice } from './routes/offices.js';
 import recon from './routes/recon.js';
 import ledgerEdit from './routes/ledger-edit.js';
+import opening from './routes/opening.js';
 import { MFA_ROLES } from './lib/mfa.js';
 import { pushReady } from './lib/push.js';
 
@@ -60,7 +61,7 @@ const add = (method, pattern, handler, opts = {}) => routes.push({
   method, key: `${method} ${pattern}`, handler, opts: { ...opts, limit: RATE[`${method} ${pattern}`] },
   re: new RegExp(`^/api${pattern.replace(/\*(\w+)/g, '(?<$1>.+)').replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`),
 });
-[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, accounts, residents, applications, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
+[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, opening, accounts, residents, applications, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
 
 add('GET', '/health', async ({ env }) => ({
   ok: true,

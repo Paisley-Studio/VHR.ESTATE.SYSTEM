@@ -6,6 +6,7 @@ import { assertAvenue, isResident } from '../lib/auth.js';
 import { createResident } from '../lib/ledger.js';
 import { sendSms } from '../lib/sms.js';
 import { RELATIONSHIPS } from '../../../public/src/config/estate.js';
+import { assertOpeningOpen } from './opening.js';
 import { onboardingSms } from '../../../public/src/config/messages.js';
 
 const RELS = RELATIONSHIPS.map(([k]) => k);
@@ -30,6 +31,7 @@ export default function register(add) {
     const { rid, serial } = await createResident(db, { household: hid, avenue, house, name, phone, email: text(body.email, 120), idNo: text(body.idNo, 20), relationship: 'head' });
     const writes = [db.write.merge(`households/${hid}`, { headRid: rid, headSerial: serial }), db.write.set(...auditEntry(user, 'create', 'households', hid, `Registered House ${house} (${avenue}) for ${name}, serial ${serial}`))];
     const opening = num(body.openingBalance);
+    if (opening > 0) await assertOpeningOpen(db);
     if (opening > 0) writes.push(db.write.create(`bills/${localMonth()}_${hid}_sp-opening`, { household: hid, avenue, house, period: localMonth(), type: 'special', carried: true, label: 'Opening balance (arrears)', amount: opening, paid: 0, status: 'unpaid', dueDate: localDay(), createdAt: now }));
     await db.commit(writes);
     const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };

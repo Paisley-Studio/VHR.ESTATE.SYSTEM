@@ -87,13 +87,23 @@ export default function register(add) {
   // Site security switches (administrators only), stored in settings/security. The setup page locks
   // itself after the first administrator is created; this lets an administrator see and control that.
   add('POST', '/admin/security', async ({ db, body, user }) => {
+    // Switches: setupDisabled (the /setup page) and openingLocked (opening balances read-only, see opening.js).
     const cur = await db.get('settings/security').catch(() => null);
-    const current = { setupDisabled: cur?.setupDisabled === true };
-    const next = { setupDisabled: typeof body.setupDisabled === 'boolean' ? body.setupDisabled : current.setupDisabled };
-    if (next.setupDisabled === current.setupDisabled) return { ok: true, ...next };
+    const current = { setupDisabled: cur?.setupDisabled === true, openingLocked: cur?.openingLocked === true };
+    const next = {
+      setupDisabled: typeof body.setupDisabled === 'boolean' ? body.setupDisabled : current.setupDisabled,
+      openingLocked: typeof body.openingLocked === 'boolean' ? body.openingLocked : current.openingLocked,
+    };
+    const notes = [
+      next.setupDisabled !== current.setupDisabled && `Setup page ${next.setupDisabled ? 'disabled' : 'ENABLED'}`,
+      next.openingLocked !== current.openingLocked && (next.openingLocked ? 'Opening balances LOCKED (read-only)' : 'Opening balances UNLOCKED for editing'),
+    ].filter(Boolean);
+    if (!notes.length) return { ok: true, ...next };
+    const now = new Date();
+    const lockInfo = next.openingLocked !== current.openingLocked ? { openingLockedBy: user.name, openingLockedAt: now } : {};
     await db.commit([
-      db.write.set('settings/security', { ...next, updatedAt: new Date(), updatedBy: user.name }),
-      db.write.set(...auditEntry(user, 'update', 'settings', 'security', `Setup page ${next.setupDisabled ? 'disabled' : 'ENABLED'}`)),
+      db.write.merge('settings/security', { ...next, ...lockInfo, updatedAt: now, updatedBy: user.name }),
+      ...notes.map((n) => db.write.set(...auditEntry(user, 'update', 'settings', 'security', n))),
     ]);
     return { ok: true, ...next };
   }, { admin: true });

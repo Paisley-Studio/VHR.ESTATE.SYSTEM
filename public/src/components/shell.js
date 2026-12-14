@@ -59,6 +59,7 @@ const AREAS = {
         { path: 'payments', label: 'Payments & receipts', icon: 'hand-coins', badge: 'pays' },
         { path: 'bank', label: 'Bank statements', icon: 'landmark', estate: true },
         { path: 'arrears', label: 'Balances & arrears', icon: 'scale-icon' },
+        { path: 'opening-balances', label: 'Opening balances', icon: 'lock', estate: true },
         { path: 'expenses', label: 'Expenses & budgets', icon: 'banknote' },
       ]],
       ['Operations', [
