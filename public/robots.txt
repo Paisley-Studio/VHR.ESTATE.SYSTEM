@@ -1,4 +1,4 @@
-# Vigilance Homes Residency: https://vhr.estate
+# Vigilance Homes Residency: https://www.vhr.estate
 # Public pages are open to search engines and AI assistants. Resident and committee areas are private.
 
 User-agent: *
@@ -44,4 +44,4 @@ Disallow: /demo
 Disallow: /paisley/demo
 Allow: /
 
-Sitemap: https://vhr.estate/sitemap.xml
+Sitemap: https://www.vhr.estate/sitemap.xml

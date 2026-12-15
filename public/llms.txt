@@ -13,18 +13,18 @@ Vigilance Homes Residency ("Vigilance Homes", "VHR") is a gated residential esta
 - Levies: estate levy KES 1,000 a month (security and road maintenance); some avenues set their own levy (e.g. KES 500 a month on 8th Avenue)
 - Resident portal: every resident signs in with a personal serial number and phone to pay levies (M-Pesa or bank), download receipts, register visitors, report issues, read notices and chat with their avenue
 - Transparency: every payment is receipted; collections, expenses and arrears are reported to residents
-- Contact: info@vhr.estate · https://vhr.estate/contact
+- Contact: info@vhr.estate · https://www.vhr.estate/contact
 
 ## Pages
 
-- [Home](https://vhr.estate/): Vigilance Homes Residency is a serene, secure gated family estate of ten avenues in Nairobi, Kenya: 24/7 guarded gate, CCTV, pre-registered visitors, M-Pesa levies and open books.
-- [The estate](https://vhr.estate/estate): How Vigilance Homes Residency works: ten avenues with elected admins, a guarded gate and patrols, pre-registered visitors, and two transparent levies (estate KES 1,000 a month).
-- [Community](https://vhr.estate/community): Life at Vigilance Homes Residency, Nairobi: Saturday football on the estate field, golf mornings, evening walks, safe lit avenues and neighbours who know each other.
-- [Notices](https://vhr.estate/notices): Latest notices from Vigilance Homes Residency: security alerts, garbage collection, maintenance, water and utilities, meetings and levy reminders.
-- [Our Stars](https://vhr.estate/stars): The Vigilance Homes Hall of Fame celebrates residents who made the estate proud in academics, sports, the arts, business, science, leadership and community service.
-- [Contact](https://vhr.estate/contact): Contact the Vigilance Homes Residency estate office in Nairobi about living here, deliveries, suppliers or resident portal access. Answers to residents’ common questions.
-- [Privacy](https://vhr.estate/privacy): How Vigilance Homes Residency collects, uses and protects residents’ personal data under the Kenya Data Protection Act, 2019.
-- [Terms](https://vhr.estate/terms): The terms for using the Vigilance Homes Residency website and resident portal.
+- [Home](https://www.vhr.estate/): Vigilance Homes Residency is a serene, secure gated family estate of ten avenues in Nairobi, Kenya: 24/7 guarded gate, CCTV, pre-registered visitors, M-Pesa levies and open books.
+- [The estate](https://www.vhr.estate/estate): How Vigilance Homes Residency works: ten avenues with elected admins, a guarded gate and patrols, pre-registered visitors, and two transparent levies (estate KES 1,000 a month).
+- [Community](https://www.vhr.estate/community): Life at Vigilance Homes Residency, Nairobi: Saturday football on the estate field, golf mornings, evening walks, safe lit avenues and neighbours who know each other.
+- [Notices](https://www.vhr.estate/notices): Latest notices from Vigilance Homes Residency: security alerts, garbage collection, maintenance, water and utilities, meetings and levy reminders.
+- [Our Stars](https://www.vhr.estate/stars): The Vigilance Homes Hall of Fame celebrates residents who made the estate proud in academics, sports, the arts, business, science, leadership and community service.
+- [Contact](https://www.vhr.estate/contact): Contact the Vigilance Homes Residency estate office in Nairobi about living here, deliveries, suppliers or resident portal access. Answers to residents’ common questions.
+- [Privacy](https://www.vhr.estate/privacy): How Vigilance Homes Residency collects, uses and protects residents’ personal data under the Kenya Data Protection Act, 2019.
+- [Terms](https://www.vhr.estate/terms): The terms for using the Vigilance Homes Residency website and resident portal.
 
 ## Frequently asked questions
 
@@ -51,4 +51,4 @@ Each of the ten avenues elects an admin who confirms residents, approves the ave
 
 ## Optional
 
-- [Paisley Kreatives Agency](https://vhr.estate/paisley): the team that built the Vigilance Homes estate management system, offering it to other Kenyan estates.
+- [Paisley Kreatives Agency](https://www.vhr.estate/paisley): the team that built the Vigilance Homes estate management system, offering it to other Kenyan estates.

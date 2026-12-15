@@ -6,7 +6,7 @@
 // Only facts that are true belong here. Add the street address, map pin and office phone to PLACE
 // once confirmed; until then they are left out rather than guessed.
 
-export const ORIGIN = 'https://vhr.estate';
+export const ORIGIN = 'https://www.vhr.estate';
 export const SITE_NAME = 'Vigilance Homes Residency';
 const OG_IMAGE = { url: '/assets/img/og-vigilance-homes.jpg', width: 1200, height: 630, alt: 'Vigilance Homes Residency: the estate gate, “Serene & Secure”, with the gold Vigilance Homes logo' };
 const GATE_IMAGE = { url: '/assets/img/entrance.jpg', width: 1448, height: 1086, alt: 'The Vigilance Homes Residency main gate, “Serene & Secure”' };
