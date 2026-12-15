@@ -45,11 +45,25 @@ export const dataset = { hidden: new Set(), keep: [], at: null, by: '' };
 const top = (name) => name.split('/')[0];
 const isHidden = (name, d) => Boolean(d) && dataset.hidden.size > 0
   && ((top(name) === 'households' && dataset.hidden.has(d.id)) || (d.household && dataset.hidden.has(d.household)));
-const visible = (name, rows) => (dataset.hidden.size ? rows.filter((d) => !isHidden(name, d)) : rows);
+// An avenue levy that is switched off (Billing & levies → Avenue levies, levy 0) is treated as removed in
+// the resident portal: its bills and payments are not shown, so nothing of it counts towards what the
+// household owes or has paid. The records stay (the team still sees them) and return when it is enabled.
+const avenueLevy = new Map();
+const levyOff = (av) => avenueLevy.has(av) && !(avenueLevy.get(av) > 0);
+const avenueHidden = (name, d) => session.role === 'resident' && !session.acting && levyOff(d.avenue)
+  && ((top(name) === 'bills' && d.type === 'avenue') || (top(name) === 'payments' && d.scope === 'avenue'));
+const visible = (name, rows) => (dataset.hidden.size || avenueLevy.size ? rows.filter((d) => !isHidden(name, d) && !avenueHidden(name, d)) : rows);
 await new Promise((resolve) => {
   onSnapshot(doc(db, 'settings', 'dataset'), (snap) => {
     const d = snap.exists() ? snap.data() : {};
     Object.assign(dataset, { hidden: new Set(Array.isArray(d.hidden) ? d.hidden : []), keep: d.keep || [], at: d.at || null, by: d.by || '' });
+    resolve();
+  }, () => resolve());
+});
+await new Promise((resolve) => {
+  onSnapshot(col('avenues'), (snap) => {
+    avenueLevy.clear();
+    snap.docs.forEach((d) => avenueLevy.set(d.id, Number(d.data().levy) || 0));
     resolve();
   }, () => resolve());
 });

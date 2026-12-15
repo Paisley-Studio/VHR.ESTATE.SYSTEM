@@ -16,7 +16,8 @@ export const PLACE = {
   region: 'Nairobi County',
   country: 'KE',
   email: 'info@vhr.estate',
-  // streetAddress: '', telephone: '', geo: { latitude: 0, longitude: 0 }, hasMap: '',
+  telephone: '+254720274530',
+  // streetAddress: '', geo: { latitude: 0, longitude: 0 }, hasMap: '',
 };
 
 const NAV = [
@@ -147,6 +148,7 @@ export function jsonLdFor(path) {
     alternateName: ['Vigilance Homes Residency', 'Vigilance Homes', 'VHR'],
     url: `${ORIGIN}/`,
     email: PLACE.email,
+    ...(PLACE.telephone ? { telephone: PLACE.telephone } : {}),
     slogan: 'Building a better tomorrow',
     logo: { '@type': 'ImageObject', '@id': `${ORIGIN}/#logo`, url: abs('/assets/brand/logo-dark.png'), contentUrl: abs('/assets/brand/logo-dark.png'), width: 640, height: 282, caption: 'Vigilance Homes, building a better tomorrow' },
     image: { '@id': `${ORIGIN}/#logo` },

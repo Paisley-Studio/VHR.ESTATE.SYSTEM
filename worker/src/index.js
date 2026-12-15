@@ -32,12 +32,14 @@ import offices, { actAsOffice } from './routes/offices.js';
 import recon from './routes/recon.js';
 import ledgerEdit from './routes/ledger-edit.js';
 import opening from './routes/opening.js';
+import devices, { assertDevice } from './routes/devices.js';
 import { MFA_ROLES } from './lib/mfa.js';
 import { pushReady } from './lib/push.js';
 
 const RATE = {
   'POST /auth/serial': 'lookup',
   'POST /auth/activate': 'activate',
+  'POST /auth/serial/verify': 'lookup',
   'POST /auth/gate-login': 'lookup',
   'POST /applications': 'inquiry',
   'POST /applications/status': 'lookup',
@@ -61,7 +63,7 @@ const add = (method, pattern, handler, opts = {}) => routes.push({
   method, key: `${method} ${pattern}`, handler, opts: { ...opts, limit: RATE[`${method} ${pattern}`] },
   re: new RegExp(`^/api${pattern.replace(/\*(\w+)/g, '(?<$1>.+)').replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`),
 });
-[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, opening, accounts, residents, applications, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
+[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, opening, devices, accounts, residents, applications, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
 
 add('GET', '/health', async ({ env }) => ({
   ok: true,
@@ -102,6 +104,7 @@ export async function handle(request, env, ctx = {}) {
       // Estate leaders: a resident acting for their office (header x-office) gets estate-team powers on
       // the routes that office may use (config/offices.js), re-checked against their positions every call.
       const office = request.headers.get('x-office') || '';
+      if (user?.role === 'resident') await assertDevice(createFirestore(env), user);
       if (office && user?.role === 'resident') user = await actAsOffice(createFirestore(env), user, office, route.key);
       if (opts.team && !(user && MFA_ROLES.includes(user.role))) throw new HttpError(403, 'Estate team accounts only.');
       if (opts.authed && !user.role) throw new HttpError(403, 'Your account has no access yet.');

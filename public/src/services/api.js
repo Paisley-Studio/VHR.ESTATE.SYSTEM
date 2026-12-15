@@ -29,6 +29,13 @@ async function request(method, path, { body, headers = {}, raw = false } = {}) {
     throw new ApiError(0, { error: 'We could not reach the server. Check your connection and try again.' });
   }
   const data = await res.json().catch(() => null);
+  if (res.status === 401 && data?.deviceRevoked) {
+    // This device was disabled from the resident's Security page (lost phone): sign it out for good.
+    const { signOutUser } = await import('./auth.js');
+    try { localStorage.removeItem('vhr.resident'); } catch { /* nothing stored */ }
+    await signOutUser().catch(() => {});
+    location.replace('/signin');
+  }
   if (!res.ok) throw new ApiError(res.status, data);
   // A leader's office pages refresh their lists after every change they make (see services/db.js).
   if (session.acting && method !== 'GET' && !path.startsWith('/office/')) window.dispatchEvent(new Event('vhr-data-changed'));

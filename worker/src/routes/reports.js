@@ -4,7 +4,7 @@
 // numbers leave this route: houses are identified by house number only.
 import { HttpError } from '../lib/http.js';
 import { isMonth, localMonth, localDay, shiftMonth, groupBy } from '../lib/util.js';
-import { isEstate } from '../lib/auth.js';
+import { isEstate, isResident } from '../lib/auth.js';
 import { scopeOf } from '../lib/ledger.js';
 
 const cache = new Map();
@@ -151,17 +151,21 @@ function monthCards(data, scope, y, last) {
 }
 
 export default function register(add) {
-  add('GET', '/reports/avenue/:id/months', async ({ db, params, url }) => {
-    const latest = await latestBilled(db); const y = yearOf(url, latest); const scope = scopeParam(url);
+  add('GET', '/reports/avenue/:id/months', async ({ db, params, url, user }) => {
+    const latest = await latestBilled(db); const y = yearOf(url, latest);
     const last = y < latest.slice(0, 4) ? `${y}-12` : latest;
     const data = await avenueData(db, params.id);
-    const hasAvenueLevy = Number(data.av.levy) > 0 || data.bills.some((b) => scopeOf(b.type) === 'avenue');
-    return cached(`avm:${params.id}:${y}:${scope}:${last}`, () => ({ avenue: params.id, name: data.av.name, year: y, scope, scopes: hasAvenueLevy ? ['estate', 'avenue'] : ['estate'], months: monthCards(data, scope, y, last) }), 60_000);
+    // Residents see nothing of an avenue levy that is switched off (levy 0); the team still can.
+    const hidden = isResident(user) && !(Number(data.av.levy) > 0);
+    const scope = hidden ? 'estate' : scopeParam(url);
+    const hasAvenueLevy = !hidden && (Number(data.av.levy) > 0 || data.bills.some((b) => scopeOf(b.type) === 'avenue'));
+    return cached(`avm:${params.id}:${y}:${scope}:${last}:${hidden ? 'r' : ''}`, () => ({ avenue: params.id, name: data.av.name, year: y, scope, scopes: hasAvenueLevy ? ['estate', 'avenue'] : ['estate'], months: monthCards(data, scope, y, last) }), 60_000);
   }, { authed: true });
 
-  add('GET', '/reports/avenue/:id/register', async ({ db, params, url }) => {
-    const period = await periodFrom(db, url); const scope = scopeParam(url);
+  add('GET', '/reports/avenue/:id/register', async ({ db, params, url, user }) => {
+    const period = await periodFrom(db, url);
     const data = await avenueData(db, params.id);
+    const scope = isResident(user) && !(Number(data.av.levy) > 0) ? 'estate' : scopeParam(url);
     const rows = registerRows(data, scope, period);
     return { avenue: params.id, name: data.av.name, period, scope, rows,
       totals: { opening: sumOf(rows, (r) => r.opening), paid: sumOf(rows, (r) => r.paid), expected: sumOf(rows, (r) => r.expected), balance: sumOf(rows, (r) => r.balance), deficit: rows.filter((r) => r.balance < 0).length } };

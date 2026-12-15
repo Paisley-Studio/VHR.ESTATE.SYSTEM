@@ -16,7 +16,8 @@ import { api } from '../services/api.js';
 import { uploadFile, pickFiles, fileSize } from '../services/files.js';
 import { content, avenueName } from '../services/content.js';
 import { money, fmtDate, fmtDateTime, sum, millis, today, toDate } from '../core/format.js';
-import { readStatement, fileTypeFor } from '../admin/statement-reader.js';
+import { fileTypeFor } from '../admin/statement-reader.js';
+import { openStatement } from '../components/statement-unlock.js';
 import { drawDocument, exportPages, saveBlob } from '../components/doc-export.js';
 import { powersIn } from '../config/offices.js';
 
@@ -124,7 +125,8 @@ export default async function reconcile({ el, route, query }) {
     const [file] = await pickFiles({ accept: '.csv,.xlsx,.xls,.pdf,.txt' });
     if (!file) return;
     let read;
-    try { read = await readStatement(file); } catch (e) { toastError(e); return; }
+    try { read = await openStatement(file); } catch (e) { toastError(e); return; }
+    if (!read) return; // cancelled at the password prompt
     if (!read.lines.length) { toast('No statement lines were found in that file.', 'bad'); return; }
     const credits = read.lines.filter((l) => l.credit > 0);
     const m = openModal({ title: 'Upload bank statement', size: 'lg', body: html`

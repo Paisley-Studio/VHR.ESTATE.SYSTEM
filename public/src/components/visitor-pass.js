@@ -91,7 +91,7 @@ export async function drawPass(v, { avenue = '', signature = '', signedBy = '', 
       if (r % 2) { ctx.fillStyle = '#F6F9FB'; ctx.fillRect(M, y, W - 2 * M, 48); }
       font(ctx, 24, 500); ctx.fillStyle = MUTED; ctx.fillText(String(g + 1), col[0] + 14, y + 33);
       font(ctx, 25, 600); ctx.fillStyle = INK; ctx.fillText(fit(ctx, x.name, col[2] - col[1] - 24), col[1] + 14, y + 33);
-      font(ctx, 23, 500); ctx.fillText(fit(ctx, x.phone ? fmtPhone(x.phone).replace('+254 ', '0') : '-', col[3] - col[2] - 20), col[2] + 14, y + 33);
+      font(ctx, 23, 500); ctx.fillText(fit(ctx, x.phone ? fmtPhone(x.phone).replace(/^\+254\s/, '0') : '-', col[3] - col[2] - 20), col[2] + 14, y + 33);
       ctx.fillText(fit(ctx, x.idNo || '-', col[4] - col[3] - 20), col[3] + 14, y + 33);
       ctx.fillText(fit(ctx, x.vehicle || '-', W - M - col[4] - 20), col[4] + 14, y + 33);
       y += 48;

@@ -31,7 +31,7 @@ export const AREAS = [
     view: { read: ['expenses', 'budgets'] }, edit: { write: ['expenses', 'budgets'], routes: [FILES] }, delete: { del: ['expenses', 'budgets'] } },
   { id: 'billing', group: 'Money', label: 'Billing & levies', hint: 'Monthly levies, special contributions, reminders',
     pages: [{ key: 'billing', label: 'Billing & levies', icon: 'receipt', module: 'admin/billing' }],
-    view: { read: ['bills', 'households', 'residents'] }, edit: { routes: ['POST /admin/billing/run', 'POST /admin/billing/special', 'POST /admin/billing/remind', 'POST /admin/bills/bulk'] } },
+    view: { read: ['bills', 'households', 'residents'] }, edit: { routes: ['POST /admin/billing/run', 'POST /admin/billing/special', 'POST /admin/billing/remind', 'POST /admin/bills/bulk', 'POST /admin/avenues/:id/levy'] } },
 
   { id: 'residents', group: 'People', label: 'Residents register', hint: 'Residents, phone numbers, serial numbers and activation messages',
     pages: [{ key: 'residents', label: 'Residents', icon: 'users-round', module: 'admin/residents' }],

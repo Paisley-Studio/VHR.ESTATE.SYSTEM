@@ -4,7 +4,7 @@
 //  - Our own code, styles, fonts and images: served from cache, refreshed in the background.
 //  - Never cached: /api (money, accounts, chat), and anything from other sites (Firebase talks to
 //    Google directly and has its own offline handling).
-const VERSION = 'vhr-v2';
+const VERSION = 'vhr-v3';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/theme-init.js', '/assets/brand/icon-192.png', '/assets/brand/logo-dark.png', '/assets/brand/mark-dark.png'];
 
 self.addEventListener('install', (e) => {
@@ -33,7 +33,9 @@ self.addEventListener('fetch', (e) => {
   // Code and styles: always the latest from the network (so a new release never mixes with old files),
   // the cached copy only when offline.
   if (/^\/(src|styles)\//.test(url.pathname) || url.pathname === '/theme-init.js') {
-    e.respondWith(caches.open(VERSION).then((c) => fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => c.match(req))));
+    // cache: 'no-cache' makes the browser check with the server every time, even when a CDN setting
+    // (e.g. Cloudflare's Browser Cache TTL) tells it to keep the old file for hours.
+    e.respondWith(caches.open(VERSION).then((c) => fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => c.match(req))));
     return;
   }
   // Images, icons and vendor libraries: cache first, refreshed in the background.

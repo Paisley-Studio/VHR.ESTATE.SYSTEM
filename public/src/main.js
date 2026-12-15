@@ -57,6 +57,7 @@ const routes = [
   { path: '/portal/household', load: portal('household'), area: 'portal', nav: 'household', title: 'My household' },
   { path: '/portal/directory', load: portal('directory'), area: 'portal', nav: 'directory', title: 'Neighbours' },
   { path: '/portal/profile', load: portal('profile'), area: 'portal', nav: 'profile', title: 'My profile' },
+  { path: '/portal/security', load: portal('security'), area: 'portal', nav: 'security', title: 'Security' },
 
   // Administration (estate team and avenue admins)
   { path: '/admin/signin', load: site('team-signin'), title: 'Team sign-in', teamDoor: true },

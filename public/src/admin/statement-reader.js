@@ -129,10 +129,25 @@ export function linesFromText(textLines) {
   return out;
 }
 
-async function pdfLines(buffer) {
+/** Thrown when a statement is password-protected: err.locked = true, err.wrong = true for a wrong password. */
+export class LockedStatement extends Error {
+  constructor(wrong) {
+    super(wrong ? 'That password did not open the statement. Check it and try again.' : 'This statement is password-protected. Enter its password to open it.');
+    this.locked = true; this.wrong = Boolean(wrong);
+  }
+}
+
+async function pdfLines(buffer, password) {
   const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), ...(password ? { password } : {}) }).promise;
+  } catch (e) {
+    // PDF.js: code 1 = a password is needed, code 2 = the password given is wrong.
+    if (e?.name === 'PasswordException') throw new LockedStatement(e.code === 2 || Boolean(password));
+    throw e;
+  }
   const lines = [];
   for (let p = 1; p <= Math.min(doc.numPages, 60); p++) {
     const page = await doc.getPage(p);
@@ -151,13 +166,22 @@ async function pdfLines(buffer) {
   return lines;
 }
 
-/** Reads a File. Resolves { lines, kind, note }. */
-export async function readStatement(file) {
+/** True for an Office file saved with "Encrypt with password" (an OLE container, not a zip). */
+const encryptedOffice = (bytes) => bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0
+  && new TextDecoder('utf-16le').decode(bytes.slice(0, Math.min(bytes.length, 65536))).includes('EncryptedPackage');
+
+/** Reads a File. Resolves { lines, kind, note }. A password-protected PDF throws LockedStatement until
+ *  the right `password` is given. */
+export async function readStatement(file, { password = '' } = {}) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   if (ext === 'csv' || ext === 'txt') return { kind: 'CSV', lines: linesFromTable(parseCsv(await file.text())) };
   if (ext === 'xlsx' || ext === 'xls') {
     const XLSX = await import('/vendor/sheetjs/xlsx.mjs');
-    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (encryptedOffice(bytes)) throw new Error('This Excel statement is password-protected, and Excel passwords cannot be opened in the browser. Download the statement as PDF (password-protected PDFs open here), or open it in Excel and save a copy without a password, or as CSV.');
+    let wb;
+    try { wb = XLSX.read(bytes, { type: 'array', cellDates: true, ...(password ? { password } : {}) }); }
+    catch (e) { if (/password|encrypt/i.test(e?.message || '')) throw new LockedStatement(Boolean(password)); throw e; }
     let best = null; let err = null;
     for (const name of wb.SheetNames) {
       try { const lines = linesFromTable(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' })); if (!best || lines.length > best.length) best = lines; } catch (e) { err = e; }
@@ -166,7 +190,7 @@ export async function readStatement(file) {
     return { kind: 'Excel', lines: best };
   }
   if (ext === 'pdf') {
-    const lines = linesFromText(await pdfLines(await file.arrayBuffer()));
+    const lines = linesFromText(await pdfLines(await file.arrayBuffer(), password));
     return { kind: 'PDF', lines, note: lines.some((l) => l.guess) ? 'Some lines from the PDF could not be told apart as money in or out: check the ones marked "check".' : '' };
   }
   throw new Error('Upload the statement as CSV, Excel (.xlsx / .xls) or PDF.');

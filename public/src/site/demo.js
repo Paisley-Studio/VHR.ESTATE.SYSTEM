@@ -9,7 +9,7 @@ import { formModal } from '../components/form.js';
 import { toast, toastError } from '../components/toast.js';
 import { money, fmtDate, fmtDateTime, sum, dayKey, initials } from '../core/format.js';
 import { shrinkImage, pickFiles } from '../services/files.js';
-import { readStatement } from '../admin/statement-reader.js';
+import { openStatement } from '../components/statement-unlock.js';
 import { drawDocument, exportPages, saveBlob } from '../components/doc-export.js';
 import { DEMO } from '../config/offices.js';
 
@@ -459,7 +459,7 @@ export default async function demo({ el }) {
     }
     if (a === 'bank-up') {
       const [f] = await pickFiles({ accept: '.csv,.xlsx,.xls,.pdf,.txt' }); if (!f) return;
-      try { const read = await readStatement(f); if (!read.lines.length) throw new Error('No statement lines were found in that file.'); afterImport(importLines(read.lines, f.name)); } catch (err) { toastError(err); }
+      try { const read = await openStatement(f); if (!read) return; if (!read.lines.length) throw new Error('No statement lines were found in that file.'); afterImport(importLines(read.lines, f.name)); } catch (err) { toastError(err); }
       return;
     }
     if (a === 'report') { formModal({ title: 'Remittance & reconciliation report', size: 'sm', submitLabel: 'Download', values: { format: 'pdf' }, fields: [{ name: 'format', label: 'Format', type: 'select', options: [['pdf', 'PDF (letterhead)'], ['xlsx', 'Excel workbook'], ['both', 'Both']] }], onSubmit: (v) => report(v.format) }); return; }

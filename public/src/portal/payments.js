@@ -20,7 +20,8 @@ import { BILL_TYPES } from '../config/estate.js';
 /** Payment instructions written by the estate (everyone) and by the avenue (its residents). */
 export function payInfo(estate, avenue) {
   const lines = (t) => String(t || '').trim();
-  const est = lines(estate?.payInfo); const av = lines(avenue?.payInfo);
+  // A switched-off avenue levy (levy 0) is treated as removed: its payment details are not shown.
+  const est = lines(estate?.payInfo); const av = Number(avenue?.levy) > 0 ? lines(avenue?.payInfo) : '';
   if (!est && !av) return '';
   return html`<div class="pay-info">
     ${est ? html`<div><h4>${icon('landmark')}Estate kitty</h4><p>${est}</p></div>` : ''}
@@ -58,7 +59,7 @@ export function payModal(bills, estate, avenue = null) {
       <details class="howpay"><summary>${icon('info')}Where to pay</summary>
         <div class="howpay-grid">
           <div><b>${icon('landmark')}Estate levy</b>${bank.account ? html`<span>${bank.name || 'Bank'}${bank.branch ? `, ${bank.branch}` : ''}</span><span>Account <b class="mono">${bank.account}</b>${bank.accountName ? ` · ${bank.accountName}` : ''}</span>` : html`<span>${estate.payInfo || 'Estate bank account (details from the estate office)'}</span>`}${estate.paybill?.number ? html`<span>Or paybill <b class="mono">${estate.paybill.number}</b></span>` : ''}</div>
-          ${avenue ? html`<div><b>${icon('trees')}${avenue.name} levy</b>${to?.number ? html`<span>${PAYTO[to.method] || 'Pay to'} <b class="mono">${to.number}</b>${to.account ? ` · account ${to.account}` : ''}</span>` : html`<span>${avenue.payInfo || 'Ask your avenue admin'}</span>`}</div>` : ''}
+          ${avenue && Number(avenue.levy) > 0 ? html`<div><b>${icon('trees')}${avenue.name} levy</b>${to?.number ? html`<span>${PAYTO[to.method] || 'Pay to'} <b class="mono">${to.number}</b>${to.account ? ` · account ${to.account}` : ''}</span>` : html`<span>${avenue.payInfo || 'Ask your avenue admin'}</span>`}</div>` : ''}
           <div class="howpay-ref">Use your serial <b class="mono">${session.serial}</b> as the reference.</div>
         </div>
       </details>

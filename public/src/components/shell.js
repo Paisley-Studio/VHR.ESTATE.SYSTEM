@@ -36,6 +36,7 @@ const AREAS = {
       ['Me', [
         { path: 'household', label: 'My household', icon: 'heart-handshake' },
         { path: 'profile', label: 'My profile', icon: 'user-cog' },
+        { path: 'security', label: 'Security', icon: 'shield-check' },
       ]],
     ],
   },
@@ -55,6 +56,9 @@ const AREAS = {
         { path: 'chat', label: 'Avenue chat', icon: 'messages-square', badge: 'chat' },
       ]],
       ['Finance', [
+        // The Treasury's own dashboard and review queue: the estate team does everything the Treasurer does.
+        { href: '/admin/finance', label: 'Treasury dashboard', icon: 'landmark', estate: true },
+        { href: '/admin/finance/reconcile', label: 'Review & reconcile', icon: 'scan-line', badge: 'review', estate: true },
         { path: 'billing', label: 'Billing & levies', icon: 'receipt', estate: true },
         { path: 'payments', label: 'Payments & receipts', icon: 'hand-coins', badge: 'pays' },
         { path: 'bank', label: 'Bank statements', icon: 'landmark', estate: true },
@@ -189,7 +193,7 @@ function build(areaId) {
         <div style="padding:8px 12px 10px"><b>${session.name}</b><div class="small muted">${session.serial || session.email}</div></div>
         <a class="menu-item" href="${areaId === 'admin' ? '/admin/account' : '/portal/profile'}">${icon('user-cog')}${areaId === 'admin' ? 'My account' : 'My profile'}</a>
         ${session.role === 'resident' ? officesOf(positions()).map((x) => html`<a class="menu-item" href="/admin/${x}">${icon(OFFICES[x].icon)}${OFFICES[x].name}</a>`) : ''}
-        ${areaId === 'portal' ? html`<a class="menu-item" href="/portal/household">${icon('heart-handshake')}My household</a>` : ''}
+        ${areaId === 'portal' ? html`<a class="menu-item" href="/portal/household">${icon('heart-handshake')}My household</a><a class="menu-item" href="/portal/security">${icon('shield-check')}Security & devices</a>` : ''}
         <a class="menu-item" href="/">${icon('globe')}Estate website</a>
         <button class="menu-item" data-action="signout">${icon('log-out')}Sign out</button>`);
       el.parentElement.append(menu);
@@ -232,7 +236,7 @@ function build(areaId) {
     const tick = () => { const c = $('[data-clock]', shell); if (c) c.textContent = fmtClock(new Date()); };
     tick(); timer = setInterval(tick, 20_000);
   }
-  if (officeId && officePowers(officeId).pages.some((p) => p.badge === 'review')) {
+  if ((officeId && officePowers(officeId).pages.some((p) => p.badge === 'review')) || (areaId === 'admin' && !officeId && (isAdmin() || session.role === 'staff'))) {
     subs.push(db.watch('payments', { where: [['status', '==', 'pending']], limit: 1500 }, (r) => badge('review', r.length), quiet));
   }
   // Presence: residents and staff mark themselves "online" while the workspace is open.

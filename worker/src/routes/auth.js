@@ -9,12 +9,12 @@
 // The SMS only ever goes to the number on record, so knowing someone's number reveals nothing.
 import { HttpError } from '../lib/http.js';
 import { text, kePhone } from '../lib/util.js';
-import { customToken } from '../lib/token.js';
 import { sendSms } from '../lib/sms.js';
 import { rateLimit } from '../lib/ratelimit.js';
 import { ordinal } from '../../../public/src/config/estate.js';
 import { TERMS_VERSION } from '../../../public/src/config/legal.js';
 import { acceptanceWrite, termsField } from './terms.js';
+import { residentSignIn, deviceKey } from './devices.js';
 
 const NOPE = 'We could not find a resident with that serial number and phone number. Check both, or contact your avenue admin.';
 const masked = (p) => `0${p.slice(4, 5)}•• ••• ${p.slice(-3)}`;
@@ -55,7 +55,8 @@ export const activationSms = (origin, list) => {
 };
 
 export default function register(add) {
-  add('POST', '/auth/serial', async ({ db, env, body }) => {
+  add('POST', '/auth/serial', async (ctx) => {
+    const { db, body } = ctx;
     const serial = text(body.serial, 20).toUpperCase().replace(/\s+/g, '');
     const phone = kePhone(body.phone);
     if (!/^VHR-\d{2}-\d{2}[A-Z]{1,3}\d?$/.test(serial) || !phone) throw new HttpError(400, NOPE);
@@ -65,10 +66,8 @@ export default function register(add) {
     if (r.active === false) throw new HttpError(403, 'This serial number has been deactivated. Please contact your avenue admin.');
     const home = await db.get(`households/${r.household}`);
     if (!home || home.status === 'moved_out') throw new HttpError(403, 'This household is no longer active in the estate register.');
-    const token = await customToken(env, r.id, { role: 'resident', avenue: r.avenue, hh: r.household, serial: r.serial });
-    const now = new Date();
-    await db.commit([db.write.merge(`residents/${r.id}`, { lastLogin: now, ...(r.activatedAt ? {} : { activatedAt: now }) })]).catch(() => {});
-    return { token };
+    // A remembered device gets in at once; a new one first enters a code sent by SMS (routes/devices.js).
+    return residentSignIn(ctx, r, phone);
   }, { public: true });
 
   add('POST', '/auth/activate', async ({ db, env, url, request, body }) => {
@@ -83,9 +82,10 @@ export default function register(add) {
     const res = await sendSms(env, db, [{ phone, name: list[0].name }], activationSms(url.origin, list.slice(0, 4)), 'activation');
     if (!res.sent) throw new HttpError(502, 'We found you, but the SMS could not be sent right now. Please try again in a few minutes, or contact your avenue admin.');
     const now = new Date();
+    const dev = await deviceKey(body); // the device that asked: typing the serial there needs no extra code
     // Activation is where a resident first opens their account: record their acceptance of the Terms.
     await db.commit(list.flatMap((r) => [
-      db.write.merge(`residents/${r.id}`, { activationSentAt: now, terms: termsField(now) }),
+      db.write.merge(`residents/${r.id}`, { activationSentAt: now, activationDevice: dev || null, terms: termsField(now) }),
       acceptanceWrite(db, { uid: r.id, role: 'resident', account: r.serial, channel: 'activation', at: now }),
     ])).catch(() => {});
     return { sent: true, to: masked(phone), count: list.length, name: String(list[0].name).split(' ')[0] };

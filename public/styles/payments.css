@@ -157,3 +157,31 @@
 .ob-sheet.is-locked::after { content: ''; position: absolute; inset: 0; z-index: 2; background: rgba(1, 27, 46, .28); cursor: not-allowed; border-radius: inherit; }
 .ob-lockmark { position: absolute; top: 12px; right: 16px; z-index: 3; display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; background: #F5C46B; color: #011B2E; font-weight: 700; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
 .ob-lockmark svg { width: 14px; height: 14px; }
+
+/* ── Resident Security page: remembered devices ── */
+.dev-list { display: flex; flex-direction: column; }
+.dev-row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.dev-row:first-child { border-top: 0; }
+.dev-row.is-current { background: color-mix(in srgb, var(--ok-bg) 55%, transparent); }
+.dev-row.is-off { opacity: .7; }
+.dev-ic { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--mute-bg); color: var(--brand, #01406D); }
+.dev-ic svg { width: 22px; height: 22px; }
+.dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dev-main b { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dev-main > b + .badge { align-self: flex-start; }
+.dev-main small { font-size: .8rem; }
+.dev-row .btn { flex: none; }
+@media (max-width: 560px) { .dev-row { flex-wrap: wrap; } .dev-row .btn { width: 100%; justify-content: center; } }
+.sec-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sec-how li { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; }
+.sec-how li svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--brand, #01406D); }
+
+/* ── Password prompt for a locked bank statement ── */
+.unlock-head { display: flex; gap: 12px; align-items: flex-start; }
+.unlock-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.unlock-head .break { overflow-wrap: anywhere; }
+.unlock-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--warn-bg); color: var(--warn); }
+.unlock-ic svg { width: 20px; height: 20px; }
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 46px; }
+.pw-wrap .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }

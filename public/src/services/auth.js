@@ -80,10 +80,27 @@ export async function signIn(email, password) {
   return session;
 }
 
-/** Residents: exchange serial + phone for a custom token (Worker), then sign in with it. */
-export async function signInWithSerial(serial, phone, remember = true) {
+/** Residents: exchange serial + phone for a custom token (Worker), then sign in with it. A device the
+ *  resident has not used before gets { otp: { challenge, to, expiresIn, resendIn } } instead: finish
+ *  with verifySerialCode(). */
+export async function signInWithSerial(serial, phone, remember = true, { resend = false } = {}) {
   const { api } = await import('./api.js');
-  const { token } = await api.post('/auth/serial', { serial, phone });
+  const { device } = await import('./device.js');
+  const r = await api.post('/auth/serial', { serial, phone, device: device(), resend });
+  if (r.otp) return { otp: r };
+  return residentSession(r.token, remember);
+}
+
+/** The 6-digit code from the SMS: the device is remembered and the resident signed in. */
+export async function verifySerialCode(challenge, code, remember = true) {
+  const { api } = await import('./api.js');
+  const { device } = await import('./device.js');
+  const { token } = await api.post('/auth/serial/verify', { challenge, code, device: device() });
+  return residentSession(token, remember);
+}
+
+/** Signs in with a resident token from the Worker (also used after disabling another device). */
+export async function residentSession(token, remember = true) {
   initAuth(); await authService();
   const { setPersistence, browserLocalPersistence, browserSessionPersistence, signInWithCustomToken, signOut } = await A();
   await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);

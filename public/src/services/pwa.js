@@ -15,7 +15,7 @@ function sync() {
 
 export function initPwa() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-    addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('service worker', e)));
+    addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('service worker', e)));
   }
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; sync(); });
   addEventListener('appinstalled', () => { deferred = null; sync(); toast('VHR is installed. Find it on your home screen.'); });

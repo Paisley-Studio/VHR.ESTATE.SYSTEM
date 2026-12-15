@@ -57,7 +57,7 @@ export async function verifyIdToken(request, env) {
   const mfaOk = !MFA_ROLES.includes(role) || (authTime > 0 && mfaList.includes(authTime));
   return {
     uid: claims.sub, email: claims.email || '', name: claims.name || claims.email || '', role, provider, authTime, mfaOk, mfaList,
-    avenue: typeof claims.avenue === 'string' ? claims.avenue : '', hh: claims.hh || '', serial: claims.serial || '',
+    avenue: typeof claims.avenue === 'string' ? claims.avenue : '', hh: claims.hh || '', serial: claims.serial || '', dev: typeof claims.dev === 'string' ? claims.dev : '',
   };
 }
 

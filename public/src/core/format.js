@@ -57,7 +57,8 @@ export function kePhone(input) {
   return /^[17]\d{8}$/.test(d) ? `+254${d}` : '';
 }
 export const isKePhone = (v) => Boolean(kePhone(v));
-export const fmtPhone = (v) => { const p = kePhone(v); return p ? `+254 ${p.slice(4, 7)} ${p.slice(7, 10)} ${p.slice(10)}` : (v || ''); };
+// Groups joined by non-breaking spaces so a number never wraps onto several lines in a narrow column.
+export const fmtPhone = (v) => { const p = kePhone(v); return p ? `+254\u00A0${p.slice(4, 7)}\u00A0${p.slice(7, 10)}\u00A0${p.slice(10)}` : (v || ''); };
 export const phoneRule = (v) => (v && !isKePhone(v) ? 'Enter a Kenyan number: 07XX XXX XXX, 01XX XXX XXX or +254…' : '');
 
 export function ago(v) {

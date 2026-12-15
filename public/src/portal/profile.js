@@ -30,6 +30,7 @@ export default async function profile({ el }) {
         <div class="stack">
           ${card({ title: 'Sign-in details', icon: 'key-round', body: html`${kv([['Serial number', html`<b class="mono">${session.serial}</b>`], ['Name', session.name], ['Phone', fmtPhone(r.phone)], ['House', `${r.house || '-'} · ${avenueName(c.avenues, session.avenue)}`], ['Relationship', relLabel(r.relationship)]])}
             <p class="tiny muted mt">To change your name or phone number, ask your avenue admin: your serial number is built from them.</p>
+            <a class="btn btn-block mt" href="/portal/security">${icon('shield-check')}Security & devices</a>
             <button class="btn btn-block mt" data-out>${icon('log-out')}Sign out of this device</button>` })}
         </div>
       </div>`);

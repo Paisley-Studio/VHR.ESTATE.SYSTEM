@@ -25,7 +25,11 @@ async function levies(db) {
 async function pendingFor(db, user, billIds, { amount, method, ref = '', phone = '', extra = {}, only = '' }) {
   const r = await db.get(`residents/${user.uid}`);
   if (!r?.active) throw new HttpError(403, 'Your access is not active.');
-  const bills = (await Promise.all([...new Set(billIds)].slice(0, 36).map((id) => db.get(`bills/${text(id, 80)}`)))).filter((b) => b && b.household === user.hh && b.status !== 'paid' && (!only || scopeOf(b.type) === only));
+  // A switched-off avenue levy (levy 0) is treated as removed: its bills cannot be paid from the portal.
+  const av = await db.get(`avenues/${r.avenue}`);
+  const avenueOn = Number(av?.levy) > 0;
+  const bills = (await Promise.all([...new Set(billIds)].slice(0, 36).map((id) => db.get(`bills/${text(id, 80)}`)))).filter((b) => b && b.household === user.hh && b.status !== 'paid' && (!only || scopeOf(b.type) === only) && (avenueOn || scopeOf(b.type) !== 'avenue'));
+  if (!bills.length && only === 'avenue' && !avenueOn) throw new HttpError(400, 'Your avenue levy is switched off, so there is nothing to pay towards it.');
   if (!bills.length) throw new HttpError(400, only === 'avenue' ? 'Choose at least one unpaid avenue-levy bill. The estate levy is paid to the estate bank account and matched from the bank statement.' : 'Choose at least one unpaid bill.');
   const by = groupBy(bills, (b) => scopeOf(b.type));
   const total = bills.reduce((s, b) => s + remaining(b), 0);
@@ -56,7 +60,7 @@ export default function register(add) {
     const [homes, existing, avenues] = await Promise.all([db.query('households', []), db.query('bills', [['period', '==', period]]), db.query('avenues', [])]);
     const have = new Set(existing.map((b) => b.id));
     // Each avenue sets its own levy (0 or unset = the avenue does not bill one).
-    const avLevy = Object.fromEntries(avenues.map((a) => [a.id, { amount: Number(a.levy) || 0, label: `${a.name} levy` }]));
+    const avLevy = Object.fromEntries(avenues.map((a) => [a.id, { amount: Number(a.levy) || 0, label: a.levyLabel || `${a.name} levy` }]));
     const due = `${period}-${String(Math.min(28, L.dueDay)).padStart(2, '0')}`;
     const now = new Date(); const writes = []; let created = 0; let households = 0; let skipped = 0;
     for (const h of homes.filter(occupied)) {
@@ -103,7 +107,9 @@ export default function register(add) {
     let avenue = body.avenue && body.avenue !== 'all' ? text(body.avenue, 10) : '';
     if (user.role === 'avenue_admin') avenue = user.avenue;
     const only = text(body.household, 40);
-    const open = (await db.query('bills', only ? [['household', '==', only]] : [['status', 'in', ['unpaid', 'partial']]])).filter((b) => b.status !== 'paid' && (!avenue || b.avenue === avenue));
+    // Avenue levies that are switched off are left out of the amount residents are reminded about.
+    const levyOff = new Set((await db.query('avenues', [])).filter((a) => !(Number(a.levy) > 0)).map((a) => a.id));
+    const open = (await db.query('bills', only ? [['household', '==', only]] : [['status', 'in', ['unpaid', 'partial']]])).filter((b) => b.status !== 'paid' && (!avenue || b.avenue === avenue) && !(scopeOf(b.type) === 'avenue' && levyOff.has(b.avenue)));
     if (only && open[0]) assertAvenue(user, open[0].avenue);
     const owed = Object.entries(groupBy(open, (b) => b.household)).map(([hh, l]) => ({ hh, amount: l.reduce((s, b) => s + remaining(b), 0) })).filter((x) => x.amount >= num(body.minBalance || 1, { min: 1 }));
     if (!owed.length) return { sent: 0, queued: 0 };

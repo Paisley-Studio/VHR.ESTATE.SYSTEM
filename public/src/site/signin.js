@@ -14,7 +14,8 @@ import { html, mount, $, busy } from '../core/dom.js';
 import { icon, alert } from '../components/ui.js';
 import { api } from '../services/api.js';
 import { toast } from '../components/toast.js';
-import { signInWithSerial, authMessage } from '../services/auth.js';
+import { signInWithSerial, verifySerialCode, authMessage } from '../services/auth.js';
+import { device } from '../services/device.js';
 import { available } from '../services/firebase.js';
 import { session } from '../core/session.js';
 import { gate } from './gate.js';
@@ -53,6 +54,7 @@ export default async function signin({ el, query, navigate }) {
   const me = remembered();
   let mode = query.activate ? 'activate' : query.serial ? 'signin' : me ? (me.phone && !signedOut() ? 'auto' : 'welcome') : 'activate';
   let sent = null; // { to, count, name, phone } after the SMS went out
+  let pending = null; // { serial, phone, challenge, to, resendIn } while a new device enters its SMS code
   mount(el, gate({
     headline: 'Welcome home.',
     copy: 'Your levies, receipts, notices, avenue group and every request you have made, in one place.',
@@ -75,6 +77,7 @@ export default async function signin({ el, query, navigate }) {
       activate: 'First time on this phone? Tell us who you are and we will text your serial number to the phone the estate has on record.',
       code: 'Enter the serial number we just sent you by SMS.',
       signin: 'Enter your serial number and your phone number.',
+      otp: 'New device: enter the 6-digit code we sent by SMS. You only do this once on each phone or computer.',
     };
     if (lede) lede.textContent = texts[mode];
     if (mode === 'auto') mount(step, html`<div class="stack mt center"><div class="loading"><div class="spinner"></div></div></div>`);
@@ -96,6 +99,12 @@ export default async function signin({ el, query, navigate }) {
         ${keep}
         <button class="btn btn-primary btn-lg btn-block" type="submit">${icon('log-in')}Open my portal</button>
         <p class="small center">No SMS after a minute? <button class="link-btn" type="button" data-go="resend">Send it again</button> · <button class="link-btn" type="button" data-go="activate">Change the number</button></p></form>`);
+    if (mode === 'otp') mount(step, html`<form novalidate class="stack mt" data-form="otp">
+        <div class="remembered">${icon('message-square')}<span><small>Code sent by SMS to</small><b class="mono">${pending.to}</b></span></div>
+        <div class="field"><label for="otp">6-digit code</label><input id="otp" class="input otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="••••••" required></div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">${icon('shield-check')}Verify and open my portal</button>
+        <p class="small center">No SMS after a minute? <button class="link-btn" type="button" data-go="otpresend">Send a new code</button> · <button class="link-btn" type="button" data-go="signin">Back</button></p>
+        <p class="tiny muted center">${icon('lock')} This device is then remembered: you can see and remove it under Security in your portal.</p></form>`);
     if (mode === 'signin') mount(step, html`<form novalidate class="stack mt" data-form="signin">
         ${serialField('Serial number', false)}
         ${phoneField('phone')}
@@ -107,18 +116,27 @@ export default async function signin({ el, query, navigate }) {
       if (mode === 'signin' && query.serial && SERIAL.test(formatSerial(query.serial))) s.value = formatSerial(query.serial);
       s.addEventListener('input', () => { const end = s.selectionStart === s.value.length; s.value = formatSerial(s.value) === 'VHR' && s.value.length < 3 ? s.value.toUpperCase() : formatSerial(s.value); if (end) s.selectionStart = s.selectionEnd = s.value.length; });
     }
+    if (mode === 'otp') { const o = $('#otp', step); o.addEventListener('input', () => { o.value = o.value.replace(/\D/g, '').slice(0, 6); if (o.value.length === 6) o.form.requestSubmit(); }); o.focus(); return; }
     ($('#aname', step) || (s && !s.value ? s : null) || $('input[name=phone]:not([type=hidden])', step) || s)?.focus();
   };
 
-  const open = async (serial, phone, keepMe) => {
-    await signInWithSerial(serial, phone, true);
+  const open = async (serial, phone, keepMe, resend = false) => {
+    const r = await signInWithSerial(serial, phone, true, { resend });
+    if (r?.otp) {
+      pending = { serial, phone, ...r.otp }; mode = 'otp'; draw();
+      say(html`For your security, we sent a sign-in code to <b>${r.otp.to}</b>. This is a new device for your account.`, 'ok', 'message-square');
+      return;
+    }
+    finish(serial, phone);
+  };
+  const finish = (serial, phone) => {
     remember({ serial, name: session.name.split(' ')[0], phone }); // always: this device remembers them
     try { localStorage.removeItem(OUT); } catch { /* private mode */ }
     toast(`Karibu nyumbani, ${session.name.split(' ')[0]}!`);
     navigate(safeNext(query.next) || '/portal', { replace: true });
   };
   const sendSerial = async (name, phone) => {
-    const r = await api.post('/auth/activate', { name, phone, terms: TERMS_VERSION });
+    const r = await api.post('/auth/activate', { name, phone, terms: TERMS_VERSION, device: device() });
     sent = { ...r, phone, nameTyped: name };
     mode = 'code'; draw();
     say(html`We found you${r.name ? `, ${r.name}` : ''}. Your serial number${r.count > 1 ? 's were' : ' was'} sent by SMS to <b>${r.to}</b>.${r.count > 1 ? ' You own more than one home: enter any of them.' : ''}`, 'ok', 'circle-check');
@@ -128,6 +146,7 @@ export default async function signin({ el, query, navigate }) {
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
     if (go === 'forget') { forget(); mode = 'activate'; draw(); return; }
     if (go === 'newphone') { draw.askPhone = true; draw(); return; }
+    if (go === 'otpresend') { busy(e.target, async () => { try { await open(pending.serial, pending.phone, true, true); } catch (err) { say(authMessage(err)); } }, 'Sending'); return; }
     if (go === 'resend') { busy(e.target, async () => { try { await sendSerial(sent.nameTyped, sent.phone); } catch (err) { say(err.message); } }, 'Sending'); return; }
     mode = go; draw();
   });
@@ -141,6 +160,12 @@ export default async function signin({ el, query, navigate }) {
       if (!phone) { f.phone.focus(); return; }
       if (!consentGiven(f)) { say('Please tick the box to accept the Terms and Conditions and acknowledge the Privacy Notice.', 'warn', 'info'); return; }
       busy(btn, async () => { try { await sendSerial(f.name.value.trim(), phone); } catch (err) { say(err.message || 'Something went wrong. Please try again.'); } }, 'Checking');
+      return;
+    }
+    if (kind === 'otp') {
+      const code = f.code.value.replace(/\D/g, '');
+      if (code.length !== 6) { say('Enter the 6 digits from the SMS.', 'warn', 'info'); f.code.focus(); return; }
+      busy(btn, async () => { try { await verifySerialCode(pending.challenge, code, true); finish(pending.serial, pending.phone); } catch (err) { say(authMessage(err)); f.code.value = ''; f.code.focus(); } }, 'Checking');
       return;
     }
     const serial = kind === 'welcome' ? me.serial : formatSerial(f.serial.value);

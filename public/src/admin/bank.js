@@ -12,7 +12,8 @@ import { api } from '../services/api.js';
 import { uploadFile, pickFiles, fileSize } from '../services/files.js';
 import { content, avenueName } from '../services/content.js';
 import { money, fmtDate, fmtDateTime, downloadCsv, sum } from '../core/format.js';
-import { readStatement, fileTypeFor } from './statement-reader.js';
+import { fileTypeFor } from './statement-reader.js';
+import { openStatement } from '../components/statement-unlock.js';
 
 const CONF = { high: ['Sure', 'ok'], medium: ['Likely', 'info'], low: ['Check', 'warn'] };
 const BY = { serial: 'serial number', phone: 'phone number', name: 'name', manual: 'assigned by hand' };
@@ -68,11 +69,13 @@ export default async function bank({ el }) {
     const [file] = await pickFiles({ accept: '.csv,.xlsx,.xls,.pdf,.txt' });
     if (!file) return;
     let read;
-    try { read = await readStatement(file); } catch (e) { toastError(e); return; }
+    try { read = await openStatement(file); } catch (e) { toastError(e); return; }
+    if (!read) return; // cancelled at the password prompt
     if (!read.lines.length) { toast('No statement lines were found in that file.', 'bad'); return; }
     const lines = read.lines.map((l, i) => ({ ...l, i, keep: true }));
     const m = openModal({ title: 'Check the statement', size: 'xl', body: html`
       <p class="muted">${icon('file-text')} <b>${file.name}</b> · ${read.kind} · ${fileSize(file.size)} · ${lines.length} lines · money in ${money(sum(lines, (l) => l.credit))}</p>
+      ${read.unlocked ? alert('Unlocked with the password you entered. The password was not saved.', 'ok', 'key-round') : ''}
       ${read.note ? alert(read.note, 'warn') : ''}
       <div class="form-grid mt"><div class="field span-6"><label>Bank and account (optional)</label><input class="input" data-bank placeholder="e.g. Equity Bank · Estate account"></div></div>
       <div class="table-wrap mt" style="max-height:52vh"><table class="table"><thead><tr><th><input type="checkbox" checked data-all></th><th>Date</th><th>Narration</th><th class="right">In</th><th class="right">Out</th><th>Balance</th></tr></thead><tbody>

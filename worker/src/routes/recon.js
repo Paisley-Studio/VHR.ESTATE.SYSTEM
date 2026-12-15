@@ -125,6 +125,7 @@ export default function register(add) {
     if (!r || r.active === false) throw new HttpError(403, 'Your access is not active.');
     const [bills, avenue] = await Promise.all([db.query('bills', [['household', '==', user.hh]]), db.get(`avenues/${r.avenue}`)]);
     const open = bills.filter((b) => b.status !== 'paid').sort((a, b) => Number(Boolean(a.carried)) - Number(Boolean(b.carried)) || a.period.localeCompare(b.period));
+    const avenueOn = Number(avenue?.levy) > 0; // a switched-off avenue levy is treated as removed
     const clean = items.map((it, i) => {
       const ref = cleanCode(it.ref);
       const amount = num(it.amount, { min: 0, max: 5_000_000 });
@@ -132,6 +133,7 @@ export default function register(add) {
       if (!/^[A-Z0-9]{6,20}$/.test(ref)) throw new HttpError(400, `Payment ${i + 1}: enter the payment code from the M-Pesa or bank message (e.g. SKL4H7XQ2P).`);
       if (!(amount >= 1)) throw new HttpError(400, `Payment ${i + 1}: enter the amount you paid.`);
       if (!['estate', 'avenue'].includes(levy) && !levy.startsWith('special:')) throw new HttpError(400, `Payment ${i + 1}: choose the levy.`);
+      if (levy === 'avenue' && !avenueOn) throw new HttpError(400, `Payment ${i + 1}: Your avenue levy is switched off, so there is nothing to pay towards it. Choose the estate levy.`);
       const proofs = (Array.isArray(it.proofs) ? it.proofs : []).map(fileUrl).filter(Boolean).slice(0, 6);
       return { ref, amount, levy, proofs, note: text(it.note, 200), paidOn: /^\d{4}-\d{2}-\d{2}$/.test(it.paidOn || '') ? it.paidOn : '' };
     });

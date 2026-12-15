@@ -84,6 +84,30 @@ export default function register(add) {
     return { ok: true, payTo, levy: changes.levy };
   }, { staff: true });
 
+  // Avenue levy switch (estate team): set the monthly amount, or turn it off and on again. Off keeps the
+  // last amount in levyWas so switching it back on restores it. Only future billing is affected: bills
+  // already raised stay until they are changed under Billing → Change amounts.
+  add('POST', '/admin/avenues/:id/levy', async ({ db, params, body, user }) => {
+    const id = text(params.id, 10);
+    const a = await db.get(`avenues/${id}`);
+    if (!a) throw new HttpError(404, 'Avenue not found.');
+    const now = new Date(); const cur = Number(a.levy) || 0;
+    let changes; let note;
+    if (body.enabled === false) {
+      if (!cur) throw new HttpError(409, `${a.name} has no levy switched on.`);
+      changes = { levy: 0, levyWas: cur, levyOffBy: user.name, levyOffAt: now };
+      note = `Switched OFF the ${a.name} levy (was KES ${cur}/month)`;
+    } else {
+      const amount = body.amount === undefined || body.amount === '' ? Number(a.levyWas) || 0 : Math.round(Number(body.amount));
+      if (!(amount >= 1 && amount <= 100000)) throw new HttpError(400, 'Enter the monthly avenue levy: KES 1 to 100,000.');
+      changes = { levy: amount, levyWas: null, levyOnBy: user.name, levyOnAt: now };
+      if (body.label !== undefined) changes.levyLabel = text(body.label, 60);
+      note = cur ? `Changed the ${a.name} levy: KES ${cur} → ${amount}/month` : `Switched ON the ${a.name} levy at KES ${amount}/month`;
+    }
+    await db.commit([db.write.merge(`avenues/${id}`, { ...changes, updatedAt: now }), db.write.set(...auditEntry(user, 'update', 'avenues', id, note))]);
+    return { ok: true, levy: changes.levy };
+  }, { estate: true });
+
   // Site security switches (administrators only), stored in settings/security. The setup page locks
   // itself after the first administrator is created; this lets an administrator see and control that.
   add('POST', '/admin/security', async ({ db, body, user }) => {
