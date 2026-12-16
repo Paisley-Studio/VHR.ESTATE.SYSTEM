@@ -1,8 +1,10 @@
-// Residents: everyone with portal access, their serial numbers and status. Add a resident to an
-// existing household, resend or reissue a serial, deactivate / reactivate access.
-import { html, mount, $, $$, debounce } from '../core/dom.js';
+// Residents: everyone with portal access, their serial numbers and status. Add a resident (a new
+// household, house number optional, or an existing one), share onboarding links, resend or reissue a serial, deactivate / reactivate access.
+import { html, mount, $, $$, debounce, busy } from '../core/dom.js';
 import { icon, empty, pageHead, status, badge, alert } from '../components/ui.js';
-import { formModal } from '../components/form.js';
+import { formModal, bindForm } from '../components/form.js';
+import { personFields, emergencyField, vehiclesField, block, readBlocks, personBody, OWNERSHIP, MEMBER_RELS } from '../components/resident-fields.js';
+import { openOnboardingLinks } from './onboarding-links.js';
 import { confirmDialog, openModal } from '../components/modal.js';
 import { onboardingSms } from '../config/messages.js';
 import { toast, toastError } from '../components/toast.js';
@@ -11,7 +13,7 @@ import * as db from '../services/db.js';
 import { api } from '../services/api.js';
 import { content, avenueName } from '../services/content.js';
 import { RELATIONSHIPS, relLabel } from '../config/estate.js';
-import { phoneRule, fmtPhone, downloadCsv, initials, fmtDate } from '../core/format.js';
+import { phoneRule, fmtPhone, downloadCsv, initials, fmtDate, today } from '../core/format.js';
 import { serialCard } from './households.js';
 import { positionLabel, POSITIONS, OFFICES } from '../config/offices.js';
 import { isAdmin } from '../core/session.js';
@@ -23,7 +25,7 @@ export default async function residents({ el, query }) {
   const avShort = (id) => { const a = avenues.find((x) => x.id === id); if (!a) return id || '-'; const n = a.short || a.name.replace(/\s*Avenue$/i, ''); return html`<span class="foot-dot" style="background:${a.color};margin-right:6px"></span><b>${n}</b>`; };
   let rows = []; let q = ''; let pos = ''; let av = scope || ''; let hh = query.hh || ''; let ser = query.serial || '';
   mount(el, html`
-    ${pageHead({ title: 'Residents', icon: 'users-round', lede: 'Everyone who can sign in to the resident portal.', actions: html`<button class="btn" data-csv>${icon('download')}CSV</button><button class="btn" data-activate>${icon('send')}Activation messages</button><button class="btn btn-primary" data-new>${icon('user-plus')}Add resident</button>` })}
+    ${pageHead({ title: 'Residents', icon: 'users-round', lede: 'Everyone who can sign in to the resident portal.', actions: html`<button class="btn" data-csv>${icon('download')}CSV</button><button class="btn" data-activate>${icon('send')}Activation messages</button><button class="btn" data-links>${icon('link')}Onboarding links</button><button class="btn btn-primary" data-new>${icon('user-plus')}Add resident</button>` })}
     <section class="card card-flush">
       <div class="toolbar"><label class="search">${icon('search')}<input class="input" placeholder="Name, phone, avenue or serial" data-q></label>
         ${scope ? '' : html`<select class="select" data-av style="width:auto"><option value="">All avenues</option>${avenues.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select>`}
@@ -42,21 +44,63 @@ export default async function residents({ el, query }) {
     </tbody></table></div>` : empty({ icon: 'users-round', title: rows.length ? 'Nothing matches' : 'No residents yet', text: 'Register households first; account holders appear here automatically.' }));
   };
 
+  // ── Add a resident: a new household (they become its account holder) or an existing one ──
   const add = async () => {
-    const homes = await db.list('households', scope ? { where: [['avenue', '==', scope]] } : { limit: 3000 });
-    formModal({
-      title: 'Add resident to a household', submitLabel: 'Add & issue serial', size: 'lg',
-      intro: html`<p class="muted">For family members, tenants or caretakers you have already verified. (Residents can also apply themselves at /apply.)</p>`,
-      fields: [
-        { name: 'household', label: 'Household', type: 'select', required: true, options: homes.filter((h) => h.status !== 'moved_out').sort((a, b) => a.avenue.localeCompare(b.avenue) || String(a.house).localeCompare(String(b.house), undefined, { numeric: true })).map((h) => [h.id, `${avenueName(avenues, h.avenue)} · House ${h.house} · ${h.headName}`]) },
-        { name: 'name', label: 'Full name', required: true, span: 6 }, { name: 'phone', label: 'Phone', type: 'tel', required: true, span: 6, validate: phoneRule },
-        { name: 'relationship', label: 'Relationship to account holder', type: 'select', required: true, span: 6, options: RELATIONSHIPS.filter(([k]) => k !== 'head') },
-        { name: 'email', label: 'Email (optional)', type: 'email', span: 6 }, { name: 'sendSms', label: 'Send the serial number by SMS', type: 'checkbox', default: true },
+    const homes = (await db.list('households', scope ? { where: [['avenue', '==', scope]] } : { limit: 3000 })).filter((h) => h.status !== 'moved_out')
+      .sort((a, b) => a.avenue.localeCompare(b.avenue) || String(a.house || '~').localeCompare(String(b.house || '~'), undefined, { numeric: true }) || String(a.headName).localeCompare(String(b.headName)));
+    const AVO = (scope ? avenues.filter((a) => a.id === scope) : avenues).map((a) => [a.id, a.name]);
+    let mode = hh || !AVO.length ? 'existing' : 'new';
+    const values = { household: hh, avenue: scope || av || AVO[0]?.[0], ownership: 'owner', moveIn: today(), relationship: 'spouse', sendSms: true };
+    const blocks = {
+      new: [
+        { type: 'section', label: 'The home' },
+        { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 4, options: AVO },
+        { name: 'house', label: 'House number (optional)', span: 4, maxlength: 12, hint: 'Leave blank if the home has no number.' },
+        { name: 'ownership', label: 'Occupied by', type: 'select', span: 4, options: OWNERSHIP },
+        { name: 'moveIn', label: 'Moved in', type: 'date', span: 4 },
+        { name: 'ownerName', label: 'Owner name (if a tenant lives here)', span: 8 },
+        { type: 'section', label: 'Account holder (pays the levies)' },
       ],
-      values: { household: hh, sendSms: true },
-      onSubmit: async (v) => { const r = await api.post('/admin/residents', v); serialCard(r); },
-    });
+      existing: [
+        { type: 'section', label: 'The household they join' },
+        { name: 'household', label: 'Household', type: 'select', required: true, span: 8, options: homes.map((h) => [h.id, homeOption(h)]) },
+        { name: 'relationship', label: 'Relationship to the account holder', type: 'select', required: true, span: 4, options: MEMBER_RELS },
+        { type: 'section', label: 'The person' },
+      ],
+      person: personFields(),
+      extras: [{ type: 'section', label: 'Emergency contacts & vehicles' }, emergencyField(), vehiclesField(), { name: 'sendSms', label: 'Send the serial number by SMS', type: 'checkbox' }],
+    };
+    const m = openModal({ title: 'Add a resident', size: 'lg', body: html`
+      <div class="seg mb" data-mode role="group" aria-label="Household"><button type="button" data-m="new" class="${mode === 'new' ? 'active' : ''}">${icon('house')}New household</button><button type="button" data-m="existing" class="${mode === 'existing' ? 'active' : ''}">${icon('users-round')}Join an existing household</button></div>
+      <p class="muted small" data-modehint></p>
+      <form novalidate>${block('new', blocks.new, values, mode !== 'new')}${block('existing', blocks.existing, values, mode !== 'existing')}${block('person', blocks.person, values)}${block('extras', blocks.extras, values)}<button type="submit" class="hidden"></button></form>`,
+    foot: html`<span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-submit>${icon('key-round')}Add & issue serial</button>` });
+    const form = $('form', m.el);
+    bindForm(form, Object.values(blocks).flat());
+    const setMode = (k) => {
+      mode = k;
+      $$('[data-m]', m.el).forEach((b) => b.classList.toggle('active', b.dataset.m === k));
+      $('[data-block="new"]', form).hidden = k !== 'new'; $('[data-block="existing"]', form).hidden = k !== 'existing';
+      $('[data-modehint]', m.el).textContent = k === 'new' ? 'They become the account holder of a new household and pay its levies. The house number is optional.' : 'A spouse, child, relative, tenant or caretaker of a household already on record. Their emergency contacts and cars are added to that household.';
+    };
+    setMode(mode);
+    $('[data-mode]', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
+    const submit = (e) => {
+      e?.preventDefault();
+      if (mode === 'existing' && !homes.length) { toast('No households yet: add this person as a new household.', 'warn'); return; }
+      const { values: v, valid } = readBlocks(form, blocks);
+      if (!valid) return;
+      busy($('[data-submit]', m.el), async () => {
+        try {
+          const r = await api.post(mode === 'new' ? '/admin/households' : '/admin/residents', personBody(v));
+          m.close(); serialCard(r);
+        } catch (err) { toastError(err); }
+      });
+    };
+    form.addEventListener('submit', submit);
+    $('[data-submit]', m.el).addEventListener('click', submit);
   };
+  const homeOption = (h) => `${avenueName(avenues, h.avenue)} · ${h.house ? `House ${h.house}` : 'No house number'} · ${h.headName || 'no account holder'}${h.headSerial ? ` (${h.headSerial})` : ''}`;
 
   // ── Activation messages: the serial number + the link to activate, to everyone or chosen residents ──
   const signedIn = (r) => Boolean(r.activatedAt || r.lastLogin);
@@ -122,6 +166,7 @@ export default async function residents({ el, query }) {
 
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-activate]')) { activate(); return; }
+    if (e.target.closest('[data-links]')) { openOnboardingLinks({ avenues, scope }); return; }
     if (e.target.closest('[data-new]')) { add(); return; }
     if (e.target.closest('[data-clearhh]')) { hh = ''; e.target.closest('[data-clearhh]').remove(); draw(); return; }
     if (e.target.closest('[data-csv]')) { downloadCsv('VHR-residents.csv', ['Name', 'Serial', 'Phone', 'Avenue', 'House', 'Relationship', 'Active'], shown().map((r) => [r.name, r.serial, r.phone, avenueName(avenues, r.avenue), r.house, relLabel(r.relationship), r.active ? 'yes' : 'no'])); return; }

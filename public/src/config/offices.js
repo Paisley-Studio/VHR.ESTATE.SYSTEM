@@ -127,7 +127,7 @@ export const DEFAULT_LEADERSHIP = {
 };
 
 // Console addresses an office may not take (its address is /admin/<office>).
-export const RESERVED = ['signin', 'reports', 'avenues', 'households', 'residents', 'applications', 'billing', 'payments', 'receipts', 'bank', 'arrears', 'opening-balances', 'expenses',
+export const RESERVED = ['signin', 'website', 'reports', 'avenues', 'households', 'residents', 'applications', 'billing', 'payments', 'receipts', 'bank', 'arrears', 'opening-balances', 'expenses',
   'security-ops', 'leaders', 'waste', 'maintenance', 'utilities', 'projects', 'contractors', 'visitors', 'visit-records', 'gatemen', 'complaints', 'announcements',
   'outbox', 'stars', 'documents', 'chat', 'team', 'dataset', 'settings', 'site-security', 'activity', 'account', 'leadership', 'office', 'portal', 'gate'];
 export const OFFICE_ICONS = ['landmark', 'shield-check', 'notebook-pen', 'construction', 'scale', 'file-search', 'heart-handshake', 'crown', 'users-round', 'megaphone', 'wrench', 'hand-coins', 'shield', 'award', 'folder-open', 'message-square', 'trash-2', 'droplet', 'briefcase', 'star'];

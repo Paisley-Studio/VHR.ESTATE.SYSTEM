@@ -1,6 +1,6 @@
 // Cloudflare Pages middleware: one canonical form for every URL, private areas kept out of search
 // engines, and preview hosts (*.pages.dev) never indexed.
-const PRIVATE = /^\/(admin|portal|setup|apply|signin|flow)(\/|$)/;
+const PRIVATE = /^\/(admin|portal|setup|apply|join|signin|flow)(\/|$)/;
 
 export async function onRequest(ctx) {
   const url = new URL(ctx.request.url);

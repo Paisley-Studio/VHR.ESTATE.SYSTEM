@@ -4,8 +4,10 @@
 // entirely for the visit if it is in the way (it comes back from "Chat with us" in the footer).
 import { html, mount, $ } from '../core/dom.js';
 import { icon } from '../components/ui.js';
-import { answer, SUGGESTIONS } from './assistant-brain.js';
-import { safeUrl } from '../services/content.js';
+import { answer, SUGGESTIONS, useEstate } from './assistant-brain.js';
+import { safeUrl, content } from '../services/content.js';
+
+content().then((c) => useEstate(c.estate)).catch(() => {}); // live email and phones in the answers
 import { available } from '../services/firebase.js';
 
 const KEY = 'vhr.bot';

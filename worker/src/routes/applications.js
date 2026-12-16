@@ -9,7 +9,7 @@ import { assertAvenue } from '../lib/auth.js';
 import { createResident } from '../lib/ledger.js';
 import { sendSms } from '../lib/sms.js';
 import { RELATIONSHIPS } from '../../../public/src/config/estate.js';
-import { appRef, serialSms } from './residents.js';
+import { appRef, serialSms, registerHousehold, mergeHouseholdExtras, cleanAltPhones, homeLabel } from './residents.js';
 import { TERMS_VERSION } from '../../../public/src/config/legal.js';
 import { acceptanceWrite, termsField } from './terms.js';
 
@@ -55,22 +55,44 @@ export default function register(add) {
     if (!a) throw new HttpError(404, 'Application not found.');
     if (a.status !== 'pending') throw new HttpError(409, 'This application has already been reviewed.');
     assertAvenue(user, a.avenue);
+    const now = new Date();
+    // The terms the applicant accepted when applying go onto their new resident record.
+    const termsWrites = (rid, serial) => (a.terms?.version ? [db.write.merge(`residents/${rid}`, { terms: a.terms }), acceptanceWrite(db, { uid: rid, role: 'resident', account: serial, channel: 'application-approved', version: a.terms.version, at: a.terms.acceptedAt })] : []);
+    const sendApproved = (serial) => sendSms(env, db, [{ phone: a.phone, name: a.name }], `Your Vigilance Homes portal access is approved! ${serialSms(url.origin, a.name, serial)}`, 'approval');
+
+    // A new household: the applicant becomes its account holder (onboarding-link forms, mostly).
+    if (body.mode === 'new') {
+      const r = await registerHousehold({ db, env, url, user }, {
+        avenue: a.avenue, house: text(body.house, 12) || a.house || '', ownership: a.ownership, ownerName: a.ownerName, moveIn: a.moveIn,
+        name: a.name, phone: a.phone, email: a.email, idNo: a.idNo, altPhones: a.altPhones, vehicles: a.vehicles, emergency: a.emergency, sendSms: false,
+      }, { audit: false });
+      await db.commit([
+        db.write.merge(`applications/${a.id}`, { status: 'approved', serial: r.serial, rid: r.rid, household: r.id, reviewedBy: user.name, reviewedAt: now }),
+        ...termsWrites(r.rid, r.serial),
+        db.write.set(...auditEntry(user, 'approve', 'applications', a.id, `Approved ${a.name} as account holder of a new household (${a.house ? `House ${a.house}` : 'no house number'}, ${a.avenue}), serial ${r.serial}`)),
+      ]);
+      const sms = await sendApproved(r.serial);
+      return { serial: r.serial, name: a.name, phone: a.phone, sms: sms.sent > 0 };
+    }
+
+    // An existing household: the applicant joins it as family, tenant, caretaker…
     const h = await db.get(`households/${text(body.household, 40) || a.household}`);
     if (!h || h.status === 'moved_out') throw new HttpError(400, 'Choose the household this person belongs to.');
     assertAvenue(user, h.avenue);
-    const { rid, serial } = await createResident(db, { household: h.id, avenue: h.avenue, house: h.house, name: a.name, phone: a.phone, email: a.email, relationship: a.relationship });
+    const relationship = oneOf(body.relationship || a.relationship, RELS, 'relative');
+    const { rid, serial } = await createResident(db, { household: h.id, avenue: h.avenue, house: h.house, name: a.name, phone: a.phone, email: a.email, idNo: a.idNo || '', relationship });
     const family = [...(h.family || [])];
     const i = family.findIndex((f) => f.id === a.memberId);
-    if (i >= 0) family[i] = { ...family[i], rid, phone: a.phone }; else family.push({ id: newId(), name: a.name, relationship: a.relationship, phone: a.phone, photo: '', rid });
-    const now = new Date();
+    if (i >= 0) family[i] = { ...family[i], rid, phone: a.phone }; else family.push({ id: newId(), name: a.name, relationship, phone: a.phone, photo: '', rid });
+    const altPhones = cleanAltPhones(a.altPhones, a.phone);
     await db.commit([
-      db.write.merge(`households/${h.id}`, { family, updatedAt: now }),
-      db.write.merge(`applications/${a.id}`, { status: 'approved', serial, rid, household: h.id, reviewedBy: user.name, reviewedAt: now }),
-      // The applicant accepted the Terms when applying: their new resident record carries that acceptance.
-      ...(a.terms?.version ? [db.write.merge(`residents/${rid}`, { terms: a.terms }), acceptanceWrite(db, { uid: rid, role: 'resident', account: serial, channel: 'application-approved', version: a.terms.version, at: a.terms.acceptedAt })] : []),
-      db.write.set(...auditEntry(user, 'approve', 'applications', a.id, `Approved ${a.name} (${a.relationship}) for House ${h.house}, serial ${serial}`)),
+      db.write.merge(`households/${h.id}`, { family, ...mergeHouseholdExtras(h, a), updatedAt: now }),
+      ...(altPhones.length ? [db.write.merge(`residents/${rid}`, { altPhones })] : []),
+      db.write.merge(`applications/${a.id}`, { status: 'approved', serial, rid, household: h.id, relationship, reviewedBy: user.name, reviewedAt: now }),
+      ...termsWrites(rid, serial),
+      db.write.set(...auditEntry(user, 'approve', 'applications', a.id, `Approved ${a.name} (${relationship}) for ${homeLabel(h)}, serial ${serial}`)),
     ]);
-    const sms = await sendSms(env, db, [{ phone: a.phone, name: a.name }], `Your Vigilance Homes portal access is approved! ${serialSms(url.origin, a.name, serial)}`, 'approval');
+    const sms = await sendApproved(serial);
     return { serial, name: a.name, phone: a.phone, sms: sms.sent > 0 };
   }, { staff: true });
 

@@ -36,6 +36,13 @@ avenue admin approves an application, or when a resident is added to a household
 *Request access*, **or** anyone applies at `/apply`. The avenue admin reviews the relationship against the
 household on record and approves → the applicant gets their serial by SMS and on `/apply/status`.
 
+**Onboarding links:** Console → Residents (or Access applications) → *Onboarding links* creates a private
+`/join/<token>` link (any avenue, one avenue, or one house; expires in 7/30/90 days or never; can be switched off).
+New residents fill in their avenue, house number **if they have one**, whether they start a **new household** or join
+one already registered, their ID, phones, emergency contacts and cars. Forms land in Access applications; approving
+registers the new household (they become the account holder) or adds them to the chosen one, and sends the serial.
+*Add resident* in the console asks the same: new household (house number optional) or an existing one.
+
 ## What's inside
 
 - **Finance:** monthly billing (KES 1,000 estate + KES 500 avenue, editable), special contributions/emergency levies,

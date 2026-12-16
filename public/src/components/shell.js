@@ -85,6 +85,7 @@ const AREAS = {
         { path: 'documents', label: 'Documents & records', icon: 'folder-open', estate: true },
       ]],
       ['Administration', [
+        { path: 'website', label: 'Website', icon: 'globe', admin: true },
         { path: 'team', label: 'Team & avenue admins', icon: 'id-card-lanyard', admin: true },
         { path: 'settings', label: 'Estate settings', icon: 'settings', admin: true },
         { path: 'dataset', label: 'Data on show', icon: 'eye', admin: true },

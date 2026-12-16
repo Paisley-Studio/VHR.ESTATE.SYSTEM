@@ -6,7 +6,7 @@ import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
 import { isStaff, isResident, isEstate } from '../lib/auth.js';
 
-const KINDS = ['chat', 'profile', 'family', 'complaint', 'document', 'receipt', 'proof', 'statement'];
+const KINDS = ['chat', 'profile', 'family', 'complaint', 'document', 'receipt', 'proof', 'statement', 'website'];
 const TYPES = {
   'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'image/gif': 'image', 'image/avif': 'image', 'image/heic': 'image',
   'video/mp4': 'video', 'video/webm': 'video', 'video/quicktime': 'video',
@@ -50,10 +50,11 @@ export default function register(add) {
     if (!isResident(user) && !isStaff(user)) throw new HttpError(403, 'Sign in to upload files.');
     if (params.kind === 'document' && !isStaff(user)) throw new HttpError(403, 'Only the estate team uploads estate documents.');
     if (params.kind === 'statement' && !isEstate(user)) throw new HttpError(403, 'Only the estate team uploads bank statements.');
+    if (params.kind === 'website' && !isEstate(user)) throw new HttpError(403, 'Only the estate team changes the website.');
     const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const cls = TYPES[type];
     if (!cls) throw new HttpError(415, 'This file type is not supported. Send photos, videos, voice notes, PDFs or Office documents.');
-    if (['profile', 'family', 'complaint'].includes(params.kind) && cls !== 'image') throw new HttpError(415, 'Please choose a photo.');
+    if (['profile', 'family', 'complaint', 'website'].includes(params.kind) && cls !== 'image') throw new HttpError(415, 'Please choose a photo.');
     if (params.kind === 'proof' && !['image', 'doc'].includes(cls)) throw new HttpError(415, 'Send a screenshot or PDF of the M-Pesa message.');
     if (params.kind === 'statement' && cls !== 'doc') throw new HttpError(415, 'Upload the statement as CSV, Excel or PDF.');
     const limit = MAX[cls] * 1048576;

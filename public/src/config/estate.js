@@ -16,7 +16,7 @@ export const ESTATE = {
   motto: 'Building a better tomorrow',
   location: 'Nairobi, Kenya',
   email: 'info@vhr.estate',
-  phone: '+254 720 274 530',
+  phone: '+254 700 000 000',
   security: '+254 711 000 000',
   // levies.avenue is no longer used for billing: each avenue sets its own levy (avenues/{id}.levy).
   levies: { estate: 1000, avenue: 0, dueDay: 10 },

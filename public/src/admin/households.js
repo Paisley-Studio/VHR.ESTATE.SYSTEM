@@ -11,6 +11,7 @@ import { api } from '../services/api.js';
 import { content, avenueName } from '../services/content.js';
 import { fmtDate, today, phoneRule, downloadCsv, fmtPhone } from '../core/format.js';
 import { relLabel } from '../config/estate.js';
+import { emergencyField, vehiclesField, personBody } from '../components/resident-fields.js';
 
 export function serialCard(r) {
   return openModal({ title: 'Serial number issued', size: 'sm', body: html`<div class="center"><span class="empty-icon" style="margin:0 auto 10px;background:#E3F4EC;color:#157A55">${icon('key-round')}</span><p><b>${r.name}</b> can now sign in at <b>/signin</b> with:</p><span class="ref-big">${r.serial}</span><p class="muted small">and their phone number ${fmtPhone(r.phone)}. ${r.sms ? 'We sent it to them by SMS.' : 'SMS is not configured: share it with them directly.'}</p></div>` });
@@ -34,7 +35,7 @@ export default async function households({ el }) {
   const draw = () => {
     const s = shown(); $('[data-count]', el).textContent = `${s.length} households`;
     mount($('[data-list]', el), s.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>House</th><th>Avenue</th><th>Account holder</th><th>Serial</th><th>Occupancy</th><th>Family</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody>
-      ${s.map((h) => html`<tr class="clickable" data-view="${h.id}"><td><b>${h.house}</b>${h.plot ? html`<br><small class="muted">Plot ${h.plot}</small>` : ''}</td><td>${avenueName(avenues, h.avenue)}</td><td>${h.headName}</td><td class="mono">${h.headSerial || '-'}</td><td>${h.ownership === 'tenant' ? badge('Tenant', 'info') : badge('Owner', 'brand')}</td><td>${(h.family || []).length}</td><td>${status(h.status || 'active')}</td>
+      ${s.map((h) => html`<tr class="clickable" data-view="${h.id}"><td><b>${h.house || html`<span class="muted">No number</span>`}</b>${h.plot ? html`<br><small class="muted">Plot ${h.plot}</small>` : ''}</td><td>${avenueName(avenues, h.avenue)}</td><td>${h.headName}</td><td class="mono">${h.headSerial || '-'}</td><td>${h.ownership === 'tenant' ? badge('Tenant', 'info') : badge('Owner', 'brand')}</td><td>${(h.family || []).length}</td><td>${status(h.status || 'active')}</td>
         <td class="right nowrap"><button class="btn btn-sm" data-edit="${h.id}">${icon('pencil')}</button></td></tr>`)}
     </tbody></table></div>` : empty({ icon: 'house', title: rows.length ? 'Nothing matches' : 'No households yet', text: 'Register the first household to issue its serial number.', action: html`<button class="btn btn-primary" data-new>${icon('plus')}Register household</button>` }));
   };
@@ -46,7 +47,7 @@ export default async function households({ el }) {
     fields: [
       { type: 'section', label: 'The property' },
       { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 4, options: AVO },
-      { name: 'house', label: 'House number', required: true, span: 4, maxlength: 12 },
+      { name: 'house', label: 'House number (optional)', span: 4, maxlength: 12, hint: 'Leave blank if the home has no number.' },
       { name: 'plot', label: 'Plot / LR number', span: 4 },
       { name: 'ownership', label: 'Occupied by', type: 'select', span: 4, options: [['owner', 'Owner'], ['tenant', 'Tenant']] },
       { name: 'ownerName', label: 'Owner name (if tenant-occupied)', span: 4 },
@@ -57,15 +58,17 @@ export default async function households({ el }) {
       { name: 'email', label: 'Email (optional)', type: 'email', span: 6 },
       { name: 'idNo', label: 'ID number (optional)', span: 6 },
       { name: 'openingBalance', label: 'Opening arrears (KES, if any)', type: 'number', span: 6, min: 0 },
+      { name: 'altPhone', label: 'Other phone number (optional)', type: 'tel', span: 6, validate: phoneRule },
       { name: 'sendSms', label: 'Send the serial number to their phone by SMS', type: 'checkbox', span: 6 },
+      { type: 'section', label: 'Emergency contacts & vehicles' }, emergencyField(), vehiclesField(),
     ],
-    onSubmit: async (v) => { const r = await api.post('/admin/households', v); serialCard(r); },
+    onSubmit: async (v) => { const r = await api.post('/admin/households', personBody(v)); serialCard(r); },
   });
 
   const edit = (h) => formModal({
-    title: `House ${h.house}`, size: 'lg', values: h,
+    title: h.house ? `House ${h.house}` : `${h.headName}'s home`, size: 'lg', values: h,
     fields: [
-      { name: 'house', label: 'House number', required: true, span: 4 }, { name: 'plot', label: 'Plot / LR number', span: 4 },
+      { name: 'house', label: 'House number (optional)', span: 4 }, { name: 'plot', label: 'Plot / LR number', span: 4 },
       { name: 'ownership', label: 'Occupied by', type: 'select', span: 4, options: [['owner', 'Owner'], ['tenant', 'Tenant']] },
       { name: 'ownerName', label: 'Owner name', span: 6 }, { name: 'ownerPhone', label: 'Owner phone', type: 'tel', span: 6 },
       { name: 'moveIn', label: 'Moved in', type: 'date', span: 4 }, { name: 'moveOut', label: 'Moved out', type: 'date', span: 4 },
@@ -84,7 +87,7 @@ export default async function households({ el }) {
 
   const view = async (h) => {
     const people = await db.list('residents', { where: [['household', '==', h.id]] }).catch(() => []);
-    openModal({ title: `House ${h.house} · ${avenueName(avenues, h.avenue)}`, size: 'lg', body: html`
+    openModal({ title: `${h.house ? `House ${h.house}` : h.headName} · ${avenueName(avenues, h.avenue)}`, size: 'lg', body: html`
       <div class="grid grid-2">
         <div>${kv([['Account holder', h.headName], ['Serial', h.headSerial], ['Occupancy', h.ownership === 'tenant' ? `Tenant (owner: ${h.ownerName || '-'})` : 'Owner-occupied'], ['Moved in', fmtDate(h.moveIn)], ['Vehicles', (h.vehicles || []).map((x) => x.plate).join(', ') || '-'], ['Emergency', (h.emergency || []).map((x) => `${x.name} ${x.phone}`).join(' · ') || '-']])}</div>
         <div><h4 class="form-section">With portal access</h4>${people.map((p) => html`<div class="list-item" style="display:flex;justify-content:space-between;gap:8px"><span><b>${p.name}</b><br><small class="muted">${relLabel(p.relationship)} · ${fmtPhone(p.phone)}</small></span><span class="mono">${p.serial} ${p.active ? '' : badge('Inactive', 'bad')}</span></div>`)}

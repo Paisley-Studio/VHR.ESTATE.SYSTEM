@@ -3,15 +3,21 @@
 import { ESTATE, AVENUES, FAQS, MODULES } from '../config/estate.js';
 import { available, usingEmulators } from './firebase.js';
 import { firebaseConfig, emulators } from '../config/firebase.config.js';
+import { SITE, mergeSite } from '../config/site-content.js';
 
 let cache = null;
-export const invalidate = () => { cache = null; try { localStorage.removeItem(SAVED); } catch { /* private mode */ } };
+// Bumped by invalidate(): a load that started before a save must not put the old copy back when it
+// finishes later (that showed the old email again after the administrator had changed it).
+let generation = 0;
+export const invalidate = () => { generation += 1; cache = null; try { localStorage.removeItem(SAVED); } catch { /* private mode */ } };
 
 // The last good copy is kept on the device, so a returning visitor's page renders instantly while a
 // fresh copy loads in the background (used on the next page view).
 const SAVED = 'vhr.content.v1';
 const MAX_AGE = 24 * 60 * 60 * 1000;
-const builtIn = () => ({ estate: { ...ESTATE }, avenues: AVENUES.map((a) => ({ ...a })), notices: [], faqs: FAQS, modules: MODULES, live: false });
+const builtIn = () => ({ estate: { ...ESTATE }, avenues: AVENUES.map((a) => ({ ...a })), notices: [], faqs: FAQS, modules: MODULES, site: SITE, live: false });
+/** The website's words and pictures (Console → Website) over the built-in ones, and the FAQs. */
+const withSite = (out) => { out.site = mergeSite(SITE, out.estate?.site); out.faqs = Array.isArray(out.estate?.faqs) && out.estate.faqs.length ? out.estate.faqs : FAQS; return out; };
 function readSaved() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVED) || 'null');
@@ -20,7 +26,7 @@ function readSaved() {
     out.estate = { ...ESTATE, ...s.estate, levies: { ...ESTATE.levies, ...(s.estate?.levies || {}) }, hero: { ...ESTATE.hero, ...(s.estate?.hero || {}) } };
     if (s.avenues?.length) out.avenues = s.avenues;
     out.notices = s.notices || []; out.live = Boolean(s.live);
-    return out;
+    return withSite(out);
   } catch { return null; }
 }
 const save = (c) => { try { localStorage.setItem(SAVED, JSON.stringify({ at: Date.now(), estate: c.estate, avenues: c.avenues, notices: c.notices, live: c.live })); } catch { /* full or private */ } };
@@ -46,7 +52,7 @@ function value(v) {
 const fields = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, value(v)]));
 const docOf = (d) => ({ id: d.name.split('/').pop(), ...fields(d.fields) });
 async function rest(path, init) {
-  const res = await fetch(`${base()}${path}${path.includes('?') ? '&' : '?'}${key()}`, init);
+  const res = await fetch(`${base()}${path}${path.includes('?') ? '&' : '?'}${key()}`, { cache: 'no-store', ...init });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`content ${res.status}`);
   return res.json();
@@ -65,7 +71,7 @@ async function fetchAll() {
   if (avenues.length) out.avenues = avenues.filter((a) => a.active !== false).sort((a, b) => a.number - b.number);
   out.notices = notices;
   out.live = Boolean(estate);
-  return out;
+  return withSite(out);
 }
 
 /** Public documents where `field == true` (e.g. published Hall of Fame entries), via REST. */
@@ -78,22 +84,34 @@ export async function publicList(collectionId, field, limit = 300) {
 
 export async function content() {
   if (cache) return cache;
+  const g = generation; const current = () => g === generation;
   const saved = readSaved();
   // The full fetch always completes in the background and is saved for the next visit, even when it
   // arrives after the page has already been shown.
-  const full = available ? fetchAll().then((c) => { if (c.live) save(c); return c; }) : Promise.resolve(builtIn());
+  const full = available ? fetchAll().then((c) => { if (c.live && current()) save(c); return c; }) : Promise.resolve(withSite(builtIn()));
   full.catch((e) => console.warn('content', e));
   if (saved) {
     // Returning visitor: show the saved copy at once; later page views use the fresh one.
     cache = Promise.resolve(saved);
-    full.then((c) => { if (c.live) cache = Promise.resolve(c); }).catch(() => {});
+    full.then((c) => {
+      if (!c.live || !current()) return;
+      cache = Promise.resolve(c);
+      // The saved copy was out of date (the administrator changed something): show the new one now.
+      const was = JSON.stringify({ e: saved.estate, a: saved.avenues }); const now = JSON.stringify({ e: c.estate, a: c.avenues });
+      if (was !== now) window.dispatchEvent(new Event('vhr-content-updated'));
+    }).catch(() => {});
     return cache;
   }
   // First visit: wait at most 0.7 s for the live content, then show the built-in content (the live
   // copy, once it arrives, is used from the next page view).
+  let fellBack = false;
   cache = Promise.race([full, new Promise((r) => setTimeout(() => r(null), 700))]).catch(() => null)
-    .then((c) => c || builtIn());
-  full.then((c) => { if (c.live) cache = Promise.resolve(c); }).catch(() => {});
+    .then((c) => { if (c) return c; fellBack = true; return withSite(builtIn()); });
+  full.then((c) => {
+    if (!c.live || !current()) return;
+    cache = Promise.resolve(c);
+    if (fellBack) window.dispatchEvent(new Event('vhr-content-updated')); // the page showed built-in text: redraw it
+  }).catch(() => {});
   return cache;
 }
 

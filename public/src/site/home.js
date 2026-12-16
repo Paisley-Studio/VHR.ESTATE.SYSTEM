@@ -5,7 +5,7 @@
 // The estate gate fills the big hero circle.
 import { html, mount, $, $$ } from '../core/dom.js';
 import { icon } from '../components/ui.js';
-import { sitePage, ctaBand, faqList } from './layout.js';
+import { sitePage, ctaBand, faqList, nl } from './layout.js';
 import { money, fmtDate } from '../core/format.js';
 import { isResident } from '../core/session.js';
 
@@ -18,6 +18,7 @@ export default async function home({ el, path }) {
   let MODS = [];
   const page = await sitePage(el, path, (c) => {
     const { estate, avenues, modules, notices, faqs } = c;
+    const S = c.site.home; // Console → Website
     // Avenue levies differ per avenue: the illustrations use the highest one set (e.g. 8th Avenue's KES 500).
     const L = { ...estate.levies, avenue: Math.max(0, ...avenues.map((a) => Number(a.levy) || 0)) || 500 };
     MODS = FEATURE6.map((k) => modules.find((m) => m.key === k)).filter(Boolean);
@@ -39,12 +40,12 @@ export default async function home({ el, path }) {
           </div>
           <div class="hero-cluster load-scale" style="--d-delay:.15s">
             <span class="hc-glow" aria-hidden="true"></span>
-            <figure class="hc hc-gate"><img src="/assets/img/entrance.webp" alt="The Vigilance Homes gate" width="1448" height="1086" fetchpriority="high"></figure>
-            <figure class="hc hc-field"><img src="/assets/img/football.jpg" alt="The estate football field" loading="lazy"></figure>
-            <figure class="hc hc-golf"><img src="/assets/img/golf.jpg" alt="Golf mornings" loading="lazy"></figure>
-            <figure class="hc hc-cctv"><img src="/assets/img/cctv.jpg" alt="CCTV at the estate" loading="lazy"></figure>
-            <span class="hc-badge hb-1">${icon('trophy')}<b>Weekend league</b></span>
-            <span class="hc-badge hb-2">${icon('shield-check')}<b>Safe streets</b></span>
+            <figure class="hc hc-gate"><img src="${S.heroImage}" alt="The Vigilance Homes gate" width="1448" height="1086" fetchpriority="high"></figure>
+            <figure class="hc hc-field"><img src="${S.heroImage2}" alt="The estate football field" loading="lazy"></figure>
+            <figure class="hc hc-golf"><img src="${S.heroImage3}" alt="Golf mornings" loading="lazy"></figure>
+            <figure class="hc hc-cctv"><img src="${S.heroImage4}" alt="CCTV at the estate" loading="lazy"></figure>
+            <span class="hc-badge hb-1">${icon('trophy')}<b>${S.heroBadge1}</b></span>
+            <span class="hc-badge hb-2">${icon('shield-check')}<b>${S.heroBadge2}</b></span>
           </div>
         </div>
       </section>
@@ -52,24 +53,24 @@ export default async function home({ el, path }) {
       <section class="quick">
         <div class="site-wrap quick-grid">
           <article class="q-card q-solid reveal-left">
-            <div class="q-top"><div><span class="q-kicker">Monthly levies</span><h3>Pay in seconds</h3></div><span class="q-icon">${icon('smartphone')}</span></div>
+            <div class="q-top"><div><span class="q-kicker">${S.levyKicker}</span><h3>${S.levyTitle}</h3></div><span class="q-icon">${icon('smartphone')}</span></div>
             <dl><dt>Estate levy</dt><dd>${money(L.estate)} / month</dd><dt>Avenue levy</dt><dd>Set by each avenue</dd><dt>Due by</dt><dd>The ${L.dueDay}th of each month</dd></dl>
             <a class="pill pill-light pill-sm" href="${isResident() ? '/portal/payments?pay=1' : '/signin'}">${icon('wallet')}Pay levies</a>
           </article>
           <article class="q-card reveal-right" style="--d-delay:.08s">
-            <div class="q-top"><div><span class="q-kicker">${avenues.length} avenue groups</span><h3>Talk to your avenue</h3></div><span class="q-icon">${icon('messages-square')}</span></div>
-            <p>A private group for every avenue, plus one-to-one chats. Photos, documents, voice notes and emoji, just like WhatsApp.</p>
+            <div class="q-top"><div><span class="q-kicker">${avenues.length} avenue groups</span><h3>${S.chatTitle}</h3></div><span class="q-icon">${icon('messages-square')}</span></div>
+            <p>${S.chatText}</p>
             <a class="pill pill-sm" href="/signin">${icon('message-circle')}Open the chat</a>
           </article>
           <article class="q-card q-photo reveal-left" style="--d-delay:.16s">
-            <img src="/assets/img/cctv.jpg" alt="Estate CCTV camera at dusk" loading="lazy">
-            <div class="q-top"><div><span class="q-kicker">Day &amp; night</span><h3>Security that watches</h3></div><span class="q-icon">${icon('cctv')}</span></div>
-            <ul class="q-list"><li>${icon('shield-check')}Guards, patrols &amp; CCTV</li><li>${icon('id-card')}Visitor pre-registration</li><li>${icon('siren')}One-tap alerts</li></ul>
+            <img src="${S.securityImage}" alt="Estate CCTV camera at dusk" loading="lazy">
+            <div class="q-top"><div><span class="q-kicker">${S.securityKicker}</span><h3>${S.securityTitle}</h3></div><span class="q-icon">${icon('cctv')}</span></div>
+            <ul class="q-list">${S.securityList.map((t, i) => html`<li>${icon(['shield-check', 'id-card', 'siren'][i % 3])}${t}</li>`)}</ul>
           </article>
           <article class="q-card reveal-right" style="--d-delay:.24s">
-            <div class="q-top"><div><span class="q-kicker">Report &amp; track</span><h3>Fixed, not forgotten</h3></div><span class="q-icon">${icon('wrench')}</span></div>
-            <p>Streetlight out? Missed garbage? Report it with a photo and follow it from "open" to "resolved".</p>
-            <div class="q-tags"><span>Roads</span><span>Lights</span><span>Water</span><span>Garbage</span></div>
+            <div class="q-top"><div><span class="q-kicker">${S.issuesKicker}</span><h3>${S.issuesTitle}</h3></div><span class="q-icon">${icon('wrench')}</span></div>
+            <p>${S.issuesText}</p>
+            <div class="q-tags">${S.issuesTags.map((t) => html`<span>${t}</span>`)}</div>
           </article>
         </div>
       </section>
@@ -79,27 +80,27 @@ export default async function home({ el, path }) {
       <section class="site-sec" id="families">
         <div class="site-wrap about-grid pride">
           <div class="reveal-left">
-            <span class="eyebrow">Made for families</span>
-            <h2 class="sec-title">A place your children grow up <span class="hl">proud</span> to call home</h2>
-            <p class="sec-text">Green avenues, a guarded gate, weekend football on the field and neighbours who know your name. Vigilance Homes is more than an address: it is a community that looks after its own, and keeps its books open for everyone to see.</p>
+            <span class="eyebrow">${S.familiesEyebrow}</span>
+            <h2 class="sec-title">${S.familiesTitle} <span class="hl">${S.familiesHighlight}</span> ${S.familiesTitleEnd}</h2>
+            <p class="sec-text">${S.familiesText}</p>
             <ul class="check-grid">
-              ${[['shield-check', 'Gated & guarded 24/7'], ['trophy', 'Field games every weekend'], ['paw-print', 'Pet-friendly avenues'], ['chart-pie', 'Open, audited accounts'], ['users-round', 'Ten close-knit avenues'], ['sprout', 'Clean, green & lit at night']].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}
+              ${S.familiesList.map((t, k) => html`<li>${icon(['shield-check', 'trophy', 'paw-print', 'chart-pie', 'users-round', 'sprout'][k % 6])}${t}</li>`)}
             </ul>
             <div class="row row-wrap" style="margin-top:26px"><a class="pill" href="/community">${icon('heart-handshake')}Community life</a><a class="pill pill-outline" href="/estate">The estate</a></div>
           </div>
           <div class="blobs reveal-right" aria-hidden="true">
-            <figure class="blob b1"><img src="/assets/img/football.jpg" alt="" loading="lazy"></figure>
-            <figure class="blob b2"><img src="/assets/img/golf.jpg" alt="" loading="lazy"></figure>
-            <figure class="blob b3"><img src="/assets/img/cctv.jpg" alt="" loading="lazy"></figure>
-            <span class="blob-badge bb1">${icon('trophy')}<b>Weekend league</b></span>
-            <span class="blob-badge bb2">${icon('shield-check')}<b>Safe streets</b></span>
+            <figure class="blob b1"><img src="${S.familiesImage1}" alt="" loading="lazy"></figure>
+            <figure class="blob b2"><img src="${S.familiesImage2}" alt="" loading="lazy"></figure>
+            <figure class="blob b3"><img src="${S.familiesImage3}" alt="" loading="lazy"></figure>
+            <span class="blob-badge bb1">${icon('trophy')}<b>${S.heroBadge1}</b></span>
+            <span class="blob-badge bb2">${icon('shield-check')}<b>${S.heroBadge2}</b></span>
           </div>
         </div>
       </section>
 
       <section class="stats-band media-band">
         <div class="site-wrap">
-          <div class="media-copy reveal"><span class="eyebrow eyebrow-gold">${icon('landmark')}Every shilling, accounted for</span><p>Levies go to security, garbage collection, streetlights, roads and the avenue's own projects, and every resident can open the estate and avenue reports from their phone.</p></div>
+          <div class="media-copy reveal"><span class="eyebrow eyebrow-gold">${icon('landmark')}${S.moneyEyebrow}</span><p>${S.moneyText}</p></div>
           <div class="stats-row">
             ${[['house', avenues.length, '', 'Avenues'], ['wallet', L.estate, '', 'KES estate levy / month'], ['shield-check', 24, '/7', 'Security cover'], ['chart-column', 14, '', 'Estate services']].map(([i, v, s, l], k) => html`
               <div class="stat-cell reveal" style="--d-delay:${k * 0.08}s"><span class="stat-ic">${icon(i)}</span><b data-count="${v}" data-suffix="${s}">0</b><span>${l}</span></div>`)}
@@ -109,7 +110,7 @@ export default async function home({ el, path }) {
 
       <section class="site-sec tint" id="services">
         <div class="site-wrap">
-          <div class="sec-head reveal"><span class="eyebrow">One system, the whole estate</span><h2>Everything Vigilance Homes Runs On</h2></div>
+          <div class="sec-head reveal"><span class="eyebrow">${S.servicesEyebrow}</span><h2>${S.servicesTitle}</h2></div>
           <div class="svcx reveal-scale" data-show>
             <div class="show-stage" data-show-stage>
               <div class="show-blob" aria-hidden="true"></div>
@@ -136,12 +137,12 @@ export default async function home({ el, path }) {
 
       <section class="site-sec gate-sec" id="gate" aria-label="The estate gate">
         <div class="gate-bleed">
-          <figure class="gate-pic reveal-left"><img src="/assets/img/entrance.webp" alt="The Vigilance Homes gate on a sunny day" width="1448" height="1086" loading="lazy"></figure>
+          <figure class="gate-pic reveal-left"><img src="${S.gateImage}" alt="The Vigilance Homes gate on a sunny day" width="1448" height="1086" loading="lazy"></figure>
           <div class="gate-text reveal-right">
-            <span class="eyebrow">${icon('door-open')}Welcome home</span>
-            <h2>Serene <i>&amp;</i> Secure</h2>
-            <p class="sec-text">Every visitor registered, every car logged, every guard on the roster. Come home to quiet streets.</p>
-            <ul class="gate-list">${[['id-card', 'Visitors pre-registered'], ['cctv', 'CCTV at every entrance'], ['siren', 'Guards on call 24/7'], ['car', 'Vehicles logged in and out']].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}</ul>
+            <span class="eyebrow">${icon('door-open')}${S.gateEyebrow}</span>
+            <h2>${S.gateTitle}</h2>
+            <p class="sec-text">${S.gateText}</p>
+            <ul class="gate-list">${S.gateList.map((t, k) => html`<li>${icon(['id-card', 'cctv', 'siren', 'car'][k % 4])}${t}</li>`)}</ul>
             <div class="row row-wrap" style="margin-top:26px"><a class="pill pill-shine" href="/estate#security">${icon('shield-check')}How we keep you safe</a></div>
           </div>
         </div>
@@ -150,15 +151,15 @@ export default async function home({ el, path }) {
       <section class="site-sec" id="serial">
         <div class="site-wrap serial-grid">
           <div class="pills reveal-left" aria-hidden="true">
-            <figure class="tall t1"><img src="/assets/img/golf.jpg" alt="" loading="lazy"></figure>
-            <figure class="tall t2"><img src="/assets/img/entrance.webp" alt="" loading="lazy"></figure>
-            <figure class="tall t3"><img src="/assets/img/football.jpg" alt="" loading="lazy"></figure>
+            <figure class="tall t1"><img src="${S.serialImage1}" alt="" loading="lazy"></figure>
+            <figure class="tall t2"><img src="${S.serialImage2}" alt="" loading="lazy"></figure>
+            <figure class="tall t3"><img src="${S.serialImage3}" alt="" loading="lazy"></figure>
             <div class="avatars">${['JM', 'AW', 'KO', 'NM'].map((x, i) => html`<span style="--i:${i}">${x}</span>`)}<b>+ your neighbours</b></div>
           </div>
           <div class="reveal-right">
-            <span class="eyebrow">No sign-up. No passwords.</span>
-            <h2 class="sec-title">One serial number opens your home</h2>
-            <p class="sec-text">When the estate registers your household, you receive a serial number. Sign in with it and your phone number, and everything is there: your statement, receipts, notices, your avenue group.</p>
+            <span class="eyebrow">${S.serialEyebrow}</span>
+            <h2 class="sec-title">${S.serialTitle}</h2>
+            <p class="sec-text">${S.serialText}</p>
             <div class="serial-demo" data-serial>
               <div class="sd-code"><span data-p="0">VHR</span><i>-</i><span data-p="1">03</span><i>-</i><span data-p="2">47</span><span data-p="3">JM</span><b class="sd-caret"></b></div>
               <div class="sd-keys">
@@ -176,7 +177,7 @@ export default async function home({ el, path }) {
 
       <section class="site-sec tint" id="portal">
         <div class="site-wrap">
-          <div class="sec-head reveal"><span class="eyebrow">Inside the resident portal</span><h2>Pay, Chat, Done.</h2><p class="sec-text">Two of the things residents do most, shown live: paying the month's levies, and catching up with the avenue.</p></div>
+          <div class="sec-head reveal"><span class="eyebrow">${S.portalEyebrow}</span><h2>${S.portalTitle}</h2><p class="sec-text">${S.portalText}</p></div>
           <div class="demo-rows">
            <div class="demo-row">
             <div class="phone reveal-left" data-pay>
@@ -220,8 +221,8 @@ export default async function home({ el, path }) {
             </div>
             <div class="demo-copy reveal-right">
               <span class="demo-kicker">${icon('wallet')}Pay, prove, done</span>
-              <h3>Clear your levies<br>before the kettle boils</h3>
-              <p>Tap <b>Pay</b>, choose the levy, enter the amount and the payment code, and add screenshots if you like. Pay several levies at once. The treasurer's bank statement confirms it and your receipt lands in your portal.</p>
+              <h3>${nl(S.payTitle)}</h3>
+              <p>${S.payText}</p>
               <ul class="demo-points">${[['receipt', 'Receipts on approval'], ['image', 'Several screenshots'], ['scan-line', 'Checked against the bank']].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}</ul>
               <a class="pill pill-shine" href="${isResident() ? '/portal/payments?pay=1' : '/signin'}">${icon('wallet')}Pay my levies</a>
             </div>
@@ -229,8 +230,8 @@ export default async function home({ el, path }) {
            <div class="demo-row flip">
             <div class="demo-copy reveal-left">
               <span class="demo-kicker">${icon('messages-square')}Your avenue, in your pocket</span>
-              <h3>Your avenue group,<br>without the strangers</h3>
-              <p>A private group for every avenue, plus one-to-one chats. Photos, voice notes and emoji, with only verified households inside.</p>
+              <h3>${nl(S.chatDemoTitle)}</h3>
+              <p>${S.chatDemoText}</p>
               <ul class="demo-points">${[['shield-check', 'Verified residents only'], ['megaphone', 'Admin notices for all'], ['paperclip', 'Photos and documents']].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}</ul>
               <a class="pill pill-shine" href="${isResident() ? '/portal/chat' : '/signin'}">${icon('message-circle')}Open my avenue chat</a>
             </div>
@@ -257,7 +258,7 @@ export default async function home({ el, path }) {
 
       <section class="site-sec tint" id="avenues">
         <div class="site-wrap">
-          <div class="sec-head reveal"><span class="eyebrow">Ten avenues · One family</span><h2>Find Your Avenue</h2><p class="sec-text">Each avenue has its own admin, its own group and its own levy for its own projects, and together they make the estate.</p></div>
+          <div class="sec-head reveal"><span class="eyebrow">${S.avenuesEyebrow}</span><h2>${S.avenuesTitle}</h2><p class="sec-text">${S.avenuesText}</p></div>
           <div class="av-grid">${avenues.map((a, i) => html`
             <a class="av-card reveal" style="--d-delay:${(i % 5) * 0.06}s;--av:${a.color}" href="/estate#avenue-${a.id}">
               <span class="av-num">${String(a.number).padStart(2, '0')}</span>
@@ -271,7 +272,7 @@ export default async function home({ el, path }) {
 
       ${notices.length ? html`<section class="site-sec tint" id="notices">
         <div class="site-wrap">
-          <div class="sec-head reveal"><span class="eyebrow">Notice board</span><h2>What's Happening</h2></div>
+          <div class="sec-head reveal"><span class="eyebrow">${S.noticesEyebrow}</span><h2>${S.noticesTitle}</h2></div>
           <div class="news-grid">${notices.slice(0, 3).map((n, i) => html`
             <a class="news-card reveal" style="--d-delay:${i * 0.08}s" href="/notices#${n.id}">
               <div class="news-body"><span class="news-meta">${fmtDate(n.createdAt)} · ${n.category || 'Notice'}</span><h3>${n.title}</h3><p>${String(n.body || '').slice(0, 160)}</p></div>
@@ -282,7 +283,7 @@ export default async function home({ el, path }) {
 
       <section class="site-sec ${notices.length ? '' : 'tint'}" id="faq">
         <div class="site-wrap">
-          <div class="sec-head reveal"><span class="eyebrow">Questions</span><h2>Residents Ask</h2></div>
+          <div class="sec-head reveal"><span class="eyebrow">${S.faqEyebrow}</span><h2>${S.faqTitle}</h2></div>
           ${faqList(faqs)}
         </div>
       </section>

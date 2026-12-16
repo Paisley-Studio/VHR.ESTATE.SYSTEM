@@ -49,7 +49,7 @@ function footer(c) {
       <div class="site-wrap foot-grid">
         <div class="foot-brand">
           ${logo()}
-          <p>A serene and secure family estate of ${avenues.length} avenues. ${estate.motto}.</p>
+          <p>${c.site.general.footerText} ${estate.motto}.</p>
           <a href="mailto:${estate.email}">${icon('mail')}${estate.email}</a>
           <a href="${telHref(estate.phone)}">${icon('phone')}${estate.phone}<small>Office</small></a>
           <a href="${telHref(estate.security)}">${icon('siren')}${estate.security}<small>Security 24/7</small></a>
@@ -59,7 +59,7 @@ function footer(c) {
         <div><h6>Residents</h6><a href="/signin">Resident sign-in</a><a href="/apply">Apply for access</a><a href="/apply/status">Application status</a><a href="/signin">Pay levies</a><a href="/signin">Report an issue</a></div>
         <div class="foot-office">
           <h6>Estate office</h6>
-          <div class="fo-hours"><p><span>Mon – Fri</span><b>8:00 – 17:00</b></p><p><span>Saturday</span><b>9:00 – 13:00</b></p><p><span>Gate &amp; security</span><b>24 / 7</b></p></div>
+          <div class="fo-hours">${c.site.general.hours.map((h) => html`<p><span>${h.day}</span><b>${h.time}</b></p>`)}</div>
           <a class="pill pill-sm pill-bright" href="/signin">${icon('log-in')}Open my portal</a>
           <button class="pill pill-sm pill-outline install-btn" type="button" data-install>${icon('download')}Get the app</button>
         </div>
@@ -73,8 +73,8 @@ function footer(c) {
         <span class="foot-links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/admin/signin">Estate team sign-in</a></span>
       </div>
       <div class="site-wrap foot-credit">
-        <span>${icon('heart')}Ten avenues, one family</span>
-        <a class="powered" href="/paisley">Built and maintained by <b>Paisley Kreatives Agency</b></a>
+        <span>${icon('heart')}${c.site.general.footerCredit}</span>
+        <a class="powered" href="${estate.poweredBy?.url || '/paisley'}">Built and maintained by <b>${estate.poweredBy?.name || 'Paisley Kreatives Agency'}</b></a>
       </div>
     </footer>
     <button class="to-top" data-top aria-label="Back to top"><i class="tt-fill" aria-hidden="true"></i>${icon('arrow-up')}<small>Top</small></button>`;
@@ -95,9 +95,15 @@ export const pageHero = ({ eyebrow, title, text, crumbs = [], aside = '' }) => h
     </div>
   </section>`;
 
+/** Text with line breaks where the editor typed new lines (Console → Website). */
+export const nl = (text) => String(text ?? '').split('\n').map((l, i) => (i ? html`<br>${l}` : l));
+
+let site = null; // the page being drawn's website content (Console → Website), for ctaBand()
+
 /** Renders a full public page. `body(c)` receives the content and returns the <main> markup. */
 export async function sitePage(el, path, body) {
   const c = await content();
+  site = c.site;
   mount(el, html`<div class="site">${header(path, c.estate)}<main id="main">${body(c)}</main>${footer(c)}</div>`);
   if (!performance.getEntriesByName('vhr-page-shown').length) performance.mark('vhr-page-shown'); // loader replaced (speed checks)
   const root = $('.site', el);
@@ -176,7 +182,7 @@ export function countUp(node, reduced) {
 }
 
 /** Closing call-to-action band. */
-export const ctaBand = (title = 'Your home. Your avenue. Your estate.', text = 'Sign in with your serial number to pay levies, chat with your avenue and follow every shilling.') => html`
+export const ctaBand = (title = site?.general.ctaTitle || 'Your home. Your avenue. Your estate.', text = site?.general.ctaText || 'Sign in with your serial number to pay levies, chat with your avenue and follow every shilling.') => html`
   <section class="site-wrap cta-wrap">
     <div class="cta-band reveal-scale">
       <div><h2>${title}</h2><p>${text}</p></div>

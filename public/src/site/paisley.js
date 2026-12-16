@@ -7,7 +7,7 @@ import { icon } from '../components/ui.js';
 import { sitePage } from './layout.js';
 
 const EMAIL = 'info@paisleystudio.online';
-const PHONES = [['+254 729 981 933', '+254729981933'], ['0115 721 877', '+254115721877']];
+const PHONES = [['+254 720 274 530', '+254720274530'], ['0115 721 877', '+254115721877']];
 const mail = `mailto:${EMAIL}?subject=${encodeURIComponent('Estate management system for our estate')}`;
 
 const FEATURES = [

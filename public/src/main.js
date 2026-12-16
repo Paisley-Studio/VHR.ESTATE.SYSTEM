@@ -37,6 +37,7 @@ const routes = [
   { path: '/signin', load: site('signin'), guestOnly: true },
   { path: '/apply', load: site('apply') },
   { path: '/apply/status', load: site('apply-status') },
+  { path: '/join/:token', load: site('join'), title: 'Resident onboarding · Vigilance Homes' },
   { path: '/setup', load: site('setup'), title: 'Set up' },
 
   // The gate (gatemen sign in with name + phone; a pass QR code links to /g/<token>)
@@ -63,6 +64,7 @@ const routes = [
   { path: '/admin/signin', load: site('team-signin'), title: 'Team sign-in', teamDoor: true },
   { path: '/admin', load: admin('dashboard'), area: 'admin', nav: '', title: 'Dashboard' },
   { path: '/admin/reports', load: admin('reports'), area: 'admin', nav: 'reports', title: 'Reports & analytics' },
+  { path: '/admin/website', load: admin('website'), area: 'admin', nav: 'website', title: 'Website', adminOnly: true },
   { path: '/admin/avenues', load: admin('avenues'), area: 'admin', nav: 'avenues', title: 'Avenues', estate: true },
   { path: '/admin/households', load: admin('households'), area: 'admin', nav: 'households', title: 'Households & properties' },
   { path: '/admin/residents', load: admin('residents'), area: 'admin', nav: 'residents', title: 'Residents' },
@@ -154,7 +156,7 @@ async function guard(route) {
 let shellModule = null; // the portal / console layout loads only when those areas are opened
 async function outlet(route) {
   // The website assistant belongs to the public site only (not the portal, console or sign-in pages).
-  if (route.area || /^\/(signin|setup|apply|admin\/signin|paisley|demo|gate|g\/)/.test(route.path || '')) import('./site/chatbot.js').then((m) => m.hideBot()).catch(() => {});
+  if (route.area || /^\/(signin|setup|apply|join|admin\/signin|paisley|demo|gate|g\/)/.test(route.path || '')) import('./site/chatbot.js').then((m) => m.hideBot()).catch(() => {});
   if (route.area && !officeDoor) { shellModule ||= await import('./components/shell.js'); return shellModule.shellOutlet(route); }
   shellModule?.destroyShell();
   return document.getElementById('app');
@@ -198,6 +200,8 @@ async function boot() {
   if (/^\/(admin|portal)/.test(location.pathname)) await lead;
   configure([...routes, ...officeRoutes()], { guard, outlet, notFound, after: track });
   window.addEventListener('vhr-leadership', () => configure([...routes, ...officeRoutes()], { guard, outlet, notFound, after: track }));
+  // Fresher website content arrived after a saved copy was shown: redraw a public page (never a form in a portal).
+  window.addEventListener('vhr-content-updated', () => { if (!/^\/(admin|portal|gate|g|signin|apply|join|setup)(\/|$)/.test(location.pathname)) render(); });
   onSessionChange(() => { if (!session.user && /^\/(admin|portal)/.test(location.pathname)) render(); });
   // A signed-in visitor on a public page: refresh once the session is known (header shows "My portal").
   authReady.then(() => { if (session.user && !/^\/(admin|portal)/.test(location.pathname)) render(); });

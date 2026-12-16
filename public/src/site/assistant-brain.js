@@ -3,6 +3,11 @@
 // answer(question) → { text, actions: [[label, href], …] }
 import { ESTATE, AVENUES, FAQS, avenueLevyNote } from '../config/estate.js';
 
+// The live contact details (Console → Website → Contact details): the browser's chatbot passes them in
+// with useEstate(). This file is also bundled into the Worker, so it must not import browser services.
+let LIVE = ESTATE;
+export const useEstate = (e) => { if (e) LIVE = e; };
+
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9@+ ]+/g, ' ').replace(/\s+/g, ' ')} `;
 const has = (q, ...words) => words.some((w) => q.includes(` ${w}`));
 const kes = (n) => `KES ${Number(n).toLocaleString('en-KE')}`;
@@ -27,7 +32,7 @@ const INTENTS = [
   { id: 'visitors', test: (q) => has(q, 'visitor', 'visitors', 'guest', 'guests', 'gate pass', 'delivery'),
     reply: () => ['Register visitors in advance from the portal: they get a code that the guards check at the gate, and every car is logged in and out.', [['Register a visitor', '/signin']]] },
   { id: 'security', test: (q) => has(q, 'security', 'guard', 'guards', 'safe', 'cctv', 'patrol', 'emergency', 'alarm', 'theft'),
-    reply: () => [`The gate is staffed day and night, with guard patrols and CCTV. Call security on **${ESTATE.security}** at any time; security alerts reach every resident by SMS.`, [['How we keep you safe', '/estate#security'], ['Call security', `tel:${ESTATE.security.replace(/[^\d+]/g, '')}`]]] },
+    reply: () => [`The gate is staffed day and night, with guard patrols and CCTV. Call security on **${LIVE.security}** at any time; security alerts reach every resident by SMS.`, [['How we keep you safe', '/estate#security'], ['Call security', `tel:${ESTATE.security.replace(/[^\d+]/g, '')}`]]] },
   { id: 'issue', test: (q) => has(q, 'report', 'complaint', 'complain', 'issue', 'problem', 'broken', 'streetlight', 'water', 'garbage', 'repair', 'pothole'),
     reply: () => ['Report it from your portal with a photo: streetlights, water, roads, garbage or anything else. You can follow it from "open" to "resolved", and the estate team is notified straight away.', [['Report an issue', '/signin'], ['Contact the office', '/contact']]] },
   { id: 'avenues', test: (q) => has(q, 'avenue', 'avenues', 'admin', 'street'),
@@ -41,7 +46,7 @@ const INTENTS = [
   { id: 'app', test: (q) => has(q, 'app', 'install', 'download', 'phone app', 'android', 'iphone'),
     reply: () => ['You can install VHR like an app: tap **Get the app** in the footer (or "Add to Home screen" in your browser menu) and it opens straight to your portal.', []] },
   { id: 'contact', test: (q) => has(q, 'contact', 'email', 'phone', 'call', 'office', 'hours', 'location', 'where', 'address'),
-    reply: () => [`The estate office is on **${ESTATE.phone}** and **${ESTATE.email}** (Mon–Fri 8:00–17:00, Sat 9:00–13:00). Security is on **${ESTATE.security}** day and night. Location: ${ESTATE.location}.`, [['Contact page', '/contact']]] },
+    reply: () => [`The estate office is on **${LIVE.phone}** and **${LIVE.email}** (Mon–Fri 8:00–17:00, Sat 9:00–13:00). Security is on **${LIVE.security}** day and night. Location: ${ESTATE.location}.`, [['Contact page', '/contact']]] },
 ];
 
 export function answer(question) {

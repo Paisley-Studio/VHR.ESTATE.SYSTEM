@@ -15,27 +15,10 @@ export const serialSms =(origin, name, serial) => `Karibu Vigilance Homes, ${Str
 async function revoke(idp, uid) { try { await idp.updateUser(uid, { disabled: true, revoke: true }); } catch { /* never signed in: nothing to revoke */ } }
 
 export default function register(add) {
-  // Register a household and its account holder (issues the serial number).
+  // Register a household and its account holder (issues the serial number). The house number is optional.
   add('POST', '/admin/households', async ({ db, env, url, body, user }) => {
-    required(body, ['avenue', 'house', 'name', 'phone'], { name: 'account holder name', phone: 'phone number' });
-    const avenue = text(body.avenue, 10); assertAvenue(user, avenue);
-    if (!(await db.get(`avenues/${avenue}`))) throw new HttpError(400, 'Unknown avenue.');
-    const house = text(body.house, 12).toUpperCase(); const phone = phoneOrThrow(body.phone); const name = text(body.name, 100);
-    const dup = (await db.query('households', [['avenue', '==', avenue], ['house', '==', house]])).filter((h) => h.status !== 'moved_out');
-    if (dup.length) throw new HttpError(409, `House ${house} is already registered on this avenue (${dup[0].headName}).`);
-    const hid = newId(); const now = new Date();
-    await db.commit([db.write.create(`households/${hid}`, {
-      avenue, house, plot: text(body.plot, 30), ownership: oneOf(body.ownership, ['owner', 'tenant'], 'owner'), ownerName: text(body.ownerName, 100),
-      headName: name, headRid: '', headSerial: '', family: [], vehicles: [], emergency: [], moveIn: isDay(body.moveIn) ? body.moveIn : localDay(), status: 'active', creditEstate: 0, creditAvenue: 0, createdAt: now,
-    })]);
-    const { rid, serial } = await createResident(db, { household: hid, avenue, house, name, phone, email: text(body.email, 120), idNo: text(body.idNo, 20), relationship: 'head' });
-    const writes = [db.write.merge(`households/${hid}`, { headRid: rid, headSerial: serial }), db.write.set(...auditEntry(user, 'create', 'households', hid, `Registered House ${house} (${avenue}) for ${name}, serial ${serial}`))];
-    const opening = num(body.openingBalance);
-    if (opening > 0) await assertOpeningOpen(db);
-    if (opening > 0) writes.push(db.write.create(`bills/${localMonth()}_${hid}_sp-opening`, { household: hid, avenue, house, period: localMonth(), type: 'special', carried: true, label: 'Opening balance (arrears)', amount: opening, paid: 0, status: 'unpaid', dueDate: localDay(), createdAt: now }));
-    await db.commit(writes);
-    const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };
-    return { id: hid, rid, serial, name, phone, sms: sms.sent > 0 };
+    required(body, ['avenue', 'name', 'phone'], { name: 'account holder name', phone: 'phone number' });
+    return registerHousehold({ db, env, url, user }, body);
   }, { staff: true });
 
   add('POST', '/admin/households/:id/moveout', async ({ db, idp, params, user }) => {
@@ -59,10 +42,12 @@ export default function register(add) {
     if (!h || h.status === 'moved_out') throw new HttpError(404, 'Household not found.');
     assertAvenue(user, h.avenue);
     const phone = phoneOrThrow(body.phone); const name = text(body.name, 100); const relationship = oneOf(body.relationship, RELS.filter((r) => r !== 'head'), 'relative');
-    const { rid, serial } = await createResident(db, { household: h.id, avenue: h.avenue, house: h.house, name, phone, email: text(body.email, 120), relationship });
+    const altPhones = cleanAltPhones(body.altPhones, phone);
+    const { rid, serial } = await createResident(db, { household: h.id, avenue: h.avenue, house: h.house, name, phone, email: text(body.email, 120), idNo: text(body.idNo, 20), relationship });
     await db.commit([
-      db.write.merge(`households/${h.id}`, { family: [...(h.family || []), { id: newId(), name, relationship, phone, rid, photo: '' }] }),
-      db.write.set(...auditEntry(user, 'create', 'residents', rid, `Added ${name} (${relationship}) to House ${h.house}, serial ${serial}`)),
+      db.write.merge(`households/${h.id}`, { family: [...(h.family || []), { id: newId(), name, relationship, phone, rid, photo: '' }], ...mergeHouseholdExtras(h, body), updatedAt: new Date() }),
+      ...(altPhones.length ? [db.write.merge(`residents/${rid}`, { altPhones })] : []),
+      db.write.set(...auditEntry(user, 'create', 'residents', rid, `Added ${name} (${relationship}) to ${homeLabel(h)}, serial ${serial}`)),
     ]);
     const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };
     return { rid, serial, name, phone, sms: sms.sent > 0 };
@@ -203,8 +188,8 @@ export default function register(add) {
   add('PATCH', '/household', async ({ db, body, user }) => {
     const { h } = await myHome(db, user);
     const changes = {};
-    if (Array.isArray(body.vehicles)) changes.vehicles = body.vehicles.slice(0, 10).map((v) => ({ plate: text(v.plate, 12).toUpperCase(), make: text(v.make, 40), color: text(v.color, 20) })).filter((v) => v.plate);
-    if (Array.isArray(body.emergency)) changes.emergency = body.emergency.slice(0, 5).map((v) => ({ name: text(v.name, 80), relation: text(v.relation, 40), phone: kePhone(v.phone) || text(v.phone, 20) })).filter((v) => v.name && v.phone);
+    if (Array.isArray(body.vehicles)) changes.vehicles = cleanVehicles(body.vehicles);
+    if (Array.isArray(body.emergency)) changes.emergency = cleanEmergency(body.emergency);
     if (Array.isArray(body.family)) {
       const keep = new Set(body.family.map((f) => f.id));
       changes.family = (h.family || []).filter((f) => keep.has(f.id) || f.rid); // members with their own serial are removed by the office
@@ -240,6 +225,55 @@ export default function register(add) {
     await db.commit([db.write.create(`applications/${newId()}`, applicationFrom(m, r, h))]);
     return { ok: true };
   }, { authed: true });
+}
+
+// ── Shared by the console, the onboarding link and application approval ──
+export const cleanVehicles = (list) => (Array.isArray(list) ? list : []).slice(0, 10).map((v) => ({ plate: text(v?.plate, 12).toUpperCase(), make: text(v?.make, 40), color: text(v?.color, 20) })).filter((v) => v.plate);
+export const cleanEmergency = (list) => (Array.isArray(list) ? list : []).slice(0, 5).map((v) => ({ name: text(v?.name, 80), relation: text(v?.relation, 40), phone: kePhone(v?.phone) || text(v?.phone, 20) })).filter((v) => v.name && v.phone);
+export const cleanAltPhones = (list, main) => [...new Set((Array.isArray(list) ? list : []).slice(0, 4).map((p) => kePhone(p)).filter(Boolean))].filter((p) => p !== main);
+/** "House 14" or, for a home without a number, the avenue. */
+export const homeLabel = (h) => (h?.house ? `House ${h.house}` : `a home on ${h?.avenue || 'the estate'}`);
+/** New vehicles and emergency contacts added to a household's own (no duplicates). */
+export function mergeHouseholdExtras(h, body) {
+  const out = {};
+  const cars = cleanVehicles(body.vehicles); const sos = cleanEmergency(body.emergency);
+  if (cars.length) { const have = new Set((h.vehicles || []).map((v) => v.plate)); out.vehicles = [...(h.vehicles || []), ...cars.filter((v) => !have.has(v.plate))].slice(0, 10); }
+  if (sos.length) { const have = new Set((h.emergency || []).map((v) => v.phone)); out.emergency = [...(h.emergency || []), ...sos.filter((v) => !have.has(v.phone))].slice(0, 5); }
+  return out;
+}
+
+/**
+ * Creates a household and its account holder (who gets the serial). Used by the console's
+ * "Register household" / "Add resident → new household" and by approving an onboarding form.
+ * input: avenue, house (optional), plot, ownership, ownerName, moveIn, name, phone, email, idNo,
+ *        altPhones[], vehicles[], emergency[], openingBalance, sendSms, terms (from an application).
+ */
+export async function registerHousehold({ db, env, url, user }, body, { audit = true } = {}) {
+  const avenue = text(body.avenue, 10); assertAvenue(user, avenue);
+  if (!(await db.get(`avenues/${avenue}`))) throw new HttpError(400, 'Unknown avenue.');
+  const house = text(body.house, 12).toUpperCase(); const phone = phoneOrThrow(body.phone); const name = text(body.name, 100);
+  if (!name) throw new HttpError(400, 'Enter the account holder\'s name.');
+  if (house) {
+    const dup = (await db.query('households', [['avenue', '==', avenue], ['house', '==', house]])).filter((h) => h.status !== 'moved_out');
+    if (dup.length) throw new HttpError(409, `House ${house} is already registered on this avenue (${dup[0].headName}). Add this person to that household instead.`);
+  }
+  const hid = newId(); const now = new Date();
+  await db.commit([db.write.create(`households/${hid}`, {
+    avenue, house, plot: text(body.plot, 30), ownership: oneOf(body.ownership, ['owner', 'tenant'], 'owner'), ownerName: text(body.ownerName, 100),
+    headName: name, headRid: '', headSerial: '', family: [], vehicles: cleanVehicles(body.vehicles), emergency: cleanEmergency(body.emergency),
+    moveIn: isDay(body.moveIn) ? body.moveIn : localDay(), status: 'active', creditEstate: 0, creditAvenue: 0, createdAt: now,
+  })]);
+  const { rid, serial } = await createResident(db, { household: hid, avenue, house, name, phone, email: text(body.email, 120), idNo: text(body.idNo, 20), relationship: 'head' });
+  const altPhones = cleanAltPhones(body.altPhones, phone);
+  const writes = [db.write.merge(`households/${hid}`, { headRid: rid, headSerial: serial })];
+  if (altPhones.length) writes.push(db.write.merge(`residents/${rid}`, { altPhones }));
+  if (audit) writes.push(db.write.set(...auditEntry(user, 'create', 'households', hid, `Registered ${house ? `House ${house}` : 'a home (no house number)'} (${avenue}) for ${name}, serial ${serial}`)));
+  const opening = num(body.openingBalance);
+  if (opening > 0) await assertOpeningOpen(db);
+  if (opening > 0) writes.push(db.write.create(`bills/${localMonth()}_${hid}_sp-opening`, { household: hid, avenue, house, period: localMonth(), type: 'special', carried: true, label: 'Opening balance (arrears)', amount: opening, paid: 0, status: 'unpaid', dueDate: localDay(), createdAt: now }));
+  await db.commit(writes);
+  const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };
+  return { id: hid, rid, serial, name, phone, sms: sms.sent > 0 };
 }
 
 export const appRef = () => `APP-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 5).padEnd(5, 'X')}`;

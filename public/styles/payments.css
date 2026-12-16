@@ -185,3 +185,17 @@
 .pw-wrap { position: relative; }
 .pw-wrap .input { padding-right: 46px; }
 .pw-wrap .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+
+/* ── Console → Website ── */
+.web-grid { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 18px; align-items: start; }
+.web-cats { display: flex; flex-direction: column; padding: 8px; gap: 2px; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; }
+.web-cat { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 10px; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.web-cat:hover { background: var(--mute-bg); }
+.web-cat.on { background: color-mix(in srgb, var(--brand, #01406D) 10%, transparent); box-shadow: inset 3px 0 0 var(--brand, #01406D); }
+.web-cat > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--brand, #01406D); }
+.web-cat span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.web-cat small { color: var(--mute); font-size: .74rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.web-save { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); padding-bottom: 6px; z-index: 2; }
+.web-save [data-state] { color: var(--warn); font-weight: 600; }
+.web-grid .img-field .prev img { object-fit: cover; }
+@media (max-width: 900px) { .web-grid { grid-template-columns: 1fr; } .web-cats { position: static; max-height: none; flex-direction: row; overflow-x: auto; } .web-cat { min-width: 200px; } }

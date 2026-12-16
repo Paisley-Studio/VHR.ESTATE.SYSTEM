@@ -57,7 +57,7 @@ function control(f, value, dataAttr) {
   if (f.type === 'textarea') return html`<textarea class="textarea" ${d} rows="${f.rows || 3}" ${attrs(f)}>${value ?? ''}</textarea>`;
   if (f.type === 'tags') return html`<input class="input" type="text" ${d} value="${Array.isArray(value) ? value.join(', ') : value ?? ''}" ${attrs(f)}>`;
   if (f.type === 'password') return html`<div class="pw-wrap"><input class="input" type="password" ${d} autocapitalize="off" autocorrect="off" spellcheck="false" ${attrs(f)}><button type="button" class="pw-eye" data-pw-toggle aria-label="Show password" aria-pressed="false" title="Show password">${icon('eye')}</button></div>`;
-  if (f.type === 'image') return html`<div class="img-field"><span class="prev" data-prev>${value ? html`<img src="${value}" alt="">` : icon('image')}</span><input class="input" type="text" ${d} value="${value ?? ''}" placeholder="Choose from the media library or paste an image link" ${attrs(f)}><button type="button" class="btn" data-pick-image>${icon('image')}Choose</button></div>`;
+  if (f.type === 'image') return html`<div class="img-field"><span class="prev" data-prev>${value ? html`<img src="${value}" alt="">` : icon('image')}</span><input class="input" type="text" ${d} value="${value ?? ''}" placeholder="Choose from the media library or paste an image link" ${attrs(f)}><button type="button" class="btn" data-pick-image="${f.kind || 'document'}">${icon('image')}Choose</button></div>`;
   if (f.type === 'file') return html`<div class="img-field"><span class="prev">${icon('file-text')}</span><input class="input" type="text" ${d} value="${value ?? ''}" placeholder="${f.kind === 'video' ? 'Choose a video' : 'Choose a PDF'} from the media library or paste a link" ${attrs(f)}><button type="button" class="btn" data-pick-file="${f.kind || 'pdf'}">${icon('upload')}Choose</button></div>`;
   if (f.type === 'list') return html`<textarea class="textarea" ${d} rows="${f.rows || 4}" ${attrs(f)}>${Array.isArray(value) ? value.join('\n') : value ?? ''}</textarea>`;
   if (f.type === 'checks') {
@@ -106,7 +106,7 @@ export function bindForm(root, fields) {
     const pick = e.target.closest('[data-pick-image]');
     if (pick) {
       const wrap = pick.closest('.img-field');
-      import('./media-picker.js').then((m) => m.pickImage()).then((url) => {
+      import('./media-picker.js').then((m) => m.pickImage(pick.dataset.pickImage || 'document')).then((url) => {
         if (!url) return;
         $('input', wrap).value = url;
         mount($('[data-prev]', wrap), html`<img src="${url}" alt="">`);

@@ -16,8 +16,7 @@ export const PLACE = {
   region: 'Nairobi County',
   country: 'KE',
   email: 'info@vhr.estate',
-  telephone: '+254720274530',
-  // streetAddress: '', geo: { latitude: 0, longitude: 0 }, hasMap: '',
+  // streetAddress: '', telephone: '', geo: { latitude: 0, longitude: 0 }, hasMap: '',
 };
 
 const NAV = [

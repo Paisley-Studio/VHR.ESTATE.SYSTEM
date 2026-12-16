@@ -18,6 +18,7 @@ import authRoutes from './routes/auth.js';
 import accounts from './routes/accounts.js';
 import residents from './routes/residents.js';
 import applications from './routes/applications.js';
+import onboarding from './routes/onboarding.js';
 import finance from './routes/finance.js';
 import reports from './routes/reports.js';
 import comms from './routes/comms.js';
@@ -43,6 +44,8 @@ const RATE = {
   'POST /auth/gate-login': 'lookup',
   'POST /applications': 'inquiry',
   'POST /applications/status': 'lookup',
+  'GET /join/:token': 'lookup',
+  'POST /join/:token': 'inquiry',
   'POST /enquiries': 'inquiry',
   'POST /setup/bootstrap': 'setup',
   'POST /files/:kind': 'upload',
@@ -63,7 +66,7 @@ const add = (method, pattern, handler, opts = {}) => routes.push({
   method, key: `${method} ${pattern}`, handler, opts: { ...opts, limit: RATE[`${method} ${pattern}`] },
   re: new RegExp(`^/api${pattern.replace(/\*(\w+)/g, '(?<$1>.+)').replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`),
 });
-[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, opening, devices, accounts, residents, applications, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
+[setup, authRoutes, mfa, terms, offices, recon, ledgerEdit, opening, devices, accounts, residents, applications, onboarding, finance, reports, comms, media, assistant, bank, notifyRoutes, gate].forEach((register) => register(add));
 
 add('GET', '/health', async ({ env }) => ({
   ok: true,
