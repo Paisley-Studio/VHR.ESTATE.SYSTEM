@@ -1,9 +1,10 @@
 // Residents: everyone with portal access, their serial numbers and status. Add a resident (a new
 // household, house number optional, or an existing one), share onboarding links, resend or reissue a serial, deactivate / reactivate access.
-import { html, mount, $, $$, debounce, busy } from '../core/dom.js';
+import { html, mount, $, $$, debounce } from '../core/dom.js';
 import { icon, empty, pageHead, status, badge, alert } from '../components/ui.js';
-import { formModal, bindForm } from '../components/form.js';
-import { personFields, emergencyField, vehiclesField, block, readBlocks, personBody, OWNERSHIP, MEMBER_RELS } from '../components/resident-fields.js';
+import { formModal } from '../components/form.js';
+import { wizard, reviewCards } from '../components/wizard.js';
+import { personFields, emergencyField, vehiclesField, personBody, OWNERSHIP, MEMBER_RELS } from '../components/resident-fields.js';
 import { openOnboardingLinks } from './onboarding-links.js';
 import { confirmDialog, openModal } from '../components/modal.js';
 import { onboardingSms } from '../config/messages.js';
@@ -49,56 +50,45 @@ export default async function residents({ el, query }) {
     const homes = (await db.list('households', scope ? { where: [['avenue', '==', scope]] } : { limit: 3000 })).filter((h) => h.status !== 'moved_out')
       .sort((a, b) => a.avenue.localeCompare(b.avenue) || String(a.house || '~').localeCompare(String(b.house || '~'), undefined, { numeric: true }) || String(a.headName).localeCompare(String(b.headName)));
     const AVO = (scope ? avenues.filter((a) => a.id === scope) : avenues).map((a) => [a.id, a.name]);
-    let mode = hh || !AVO.length ? 'existing' : 'new';
-    const values = { household: hh, avenue: scope || av || AVO[0]?.[0], ownership: 'owner', moveIn: today(), relationship: 'spouse', sendSms: true };
-    const blocks = {
-      new: [
-        { type: 'section', label: 'The home' },
-        { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 4, options: AVO },
-        { name: 'house', label: 'House number (optional)', span: 4, maxlength: 12, hint: 'Leave blank if the home has no number.' },
-        { name: 'ownership', label: 'Occupied by', type: 'select', span: 4, options: OWNERSHIP },
-        { name: 'moveIn', label: 'Moved in', type: 'date', span: 4 },
-        { name: 'ownerName', label: 'Owner name (if a tenant lives here)', span: 8 },
-        { type: 'section', label: 'Account holder (pays the levies)' },
-      ],
-      existing: [
-        { type: 'section', label: 'The household they join' },
-        { name: 'household', label: 'Household', type: 'select', required: true, span: 8, options: homes.map((h) => [h.id, homeOption(h)]) },
-        { name: 'relationship', label: 'Relationship to the account holder', type: 'select', required: true, span: 4, options: MEMBER_RELS },
-        { type: 'section', label: 'The person' },
-      ],
-      person: personFields(),
-      extras: [{ type: 'section', label: 'Emergency contacts & vehicles' }, emergencyField(), vehiclesField(), { name: 'sendSms', label: 'Send the serial number by SMS', type: 'checkbox' }],
-    };
-    const m = openModal({ title: 'Add a resident', size: 'lg', body: html`
-      <div class="seg mb" data-mode role="group" aria-label="Household"><button type="button" data-m="new" class="${mode === 'new' ? 'active' : ''}">${icon('house')}New household</button><button type="button" data-m="existing" class="${mode === 'existing' ? 'active' : ''}">${icon('users-round')}Join an existing household</button></div>
-      <p class="muted small" data-modehint></p>
-      <form novalidate>${block('new', blocks.new, values, mode !== 'new')}${block('existing', blocks.existing, values, mode !== 'existing')}${block('person', blocks.person, values)}${block('extras', blocks.extras, values)}<button type="submit" class="hidden"></button></form>`,
-    foot: html`<span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-submit>${icon('key-round')}Add & issue serial</button>` });
-    const form = $('form', m.el);
-    bindForm(form, Object.values(blocks).flat());
-    const setMode = (k) => {
-      mode = k;
-      $$('[data-m]', m.el).forEach((b) => b.classList.toggle('active', b.dataset.m === k));
-      $('[data-block="new"]', form).hidden = k !== 'new'; $('[data-block="existing"]', form).hidden = k !== 'existing';
-      $('[data-modehint]', m.el).textContent = k === 'new' ? 'They become the account holder of a new household and pay its levies. The house number is optional.' : 'A spouse, child, relative, tenant or caretaker of a household already on record. Their emergency contacts and cars are added to that household.';
-    };
-    setMode(mode);
-    $('[data-mode]', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
-    const submit = (e) => {
-      e?.preventDefault();
-      if (mode === 'existing' && !homes.length) { toast('No households yet: add this person as a new household.', 'warn'); return; }
-      const { values: v, valid } = readBlocks(form, blocks);
-      if (!valid) return;
-      busy($('[data-submit]', m.el), async () => {
-        try {
-          const r = await api.post(mode === 'new' ? '/admin/households' : '/admin/residents', personBody(v));
-          m.close(); serialCard(r);
-        } catch (err) { toastError(err); }
-      });
-    };
-    form.addEventListener('submit', submit);
-    $('[data-submit]', m.el).addEventListener('click', submit);
+    const values = { joining: hh ? 'existing' : '', household: hh, avenue: scope || av || AVO[0]?.[0], ownership: 'owner', moveIn: today(), relationship: 'spouse', sendSms: true };
+    const home = () => homes.find((h) => h.id === values.household);
+    const m = openModal({ title: 'Add a resident', size: 'lg', body: html`<div data-wz-host></div>` });
+    const steps = [
+      { key: 'household', short: 'Household', title: 'Which household?', lead: 'A new household, or someone joining a household already on record.',
+        choice: { name: 'joining', options: [
+          ['new', 'New household', 'They become the account holder and pay the levies. The house number is optional.', 'house'],
+          ['existing', 'Join an existing household', 'A spouse, child, relative, tenant or caretaker of a home already registered.', 'users-round'],
+        ] },
+        check: (v) => (v.joining === 'existing' && !homes.length ? 'No households yet: add this person as a new household.' : ''),
+        fields: (v) => (v.joining === 'new' ? [
+          { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 6, options: AVO },
+          { name: 'house', label: 'House number (optional)', span: 6, maxlength: 12, hint: 'Leave blank if the home has no number.' },
+          { name: 'ownership', label: 'Occupied by', type: 'select', span: 4, options: OWNERSHIP },
+          { name: 'moveIn', label: 'Moved in', type: 'date', span: 4 },
+          { name: 'ownerName', label: 'Owner name (if a tenant)', span: 4 },
+        ] : v.joining === 'existing' ? [
+          { name: 'household', label: 'Household', type: 'select', required: true, span: 8, options: homes.map((h) => [h.id, homeOption(h)]) },
+          { name: 'relationship', label: 'Relationship to the account holder', type: 'select', required: true, span: 4, options: MEMBER_RELS },
+        ] : []) },
+      { key: 'person', short: 'Person', title: (v) => (v.joining === 'new' ? 'The account holder' : 'The person'), lead: 'Their serial number is made from the avenue, the phone number and their initials.', fields: () => personFields() },
+      { key: 'extras', short: 'Contacts & cars', title: 'Emergency contacts and cars', lead: 'Optional. Saved on the household, so the gate and the office can see them.', fields: () => [emergencyField(), vehiclesField()] },
+      { key: 'review', short: 'Review', title: 'Check and issue the serial', lead: 'Tap Edit to change anything.',
+        review: (v) => reviewCards([
+          ['household', 'Household', v.joining === 'new'
+            ? [['Type', 'New household'], ['Avenue', avenueName(avenues, v.avenue)], ['House number', v.house || 'None'], ['Occupied by', v.ownership === 'tenant' ? 'Tenant' : 'Owner']]
+            : [['Joins', home() ? homeOption(home()) : '-'], ['As', relLabel(v.relationship)]]],
+          ['person', v.joining === 'new' ? 'Account holder' : 'Person', [['Name', v.name], ['Phone', fmtPhone(v.phone)], v.altPhone ? ['Other phone', fmtPhone(v.altPhone)] : null, ['ID', v.idNo], ['Email', v.email]]],
+          ['extras', 'Emergency & cars', [...(v.emergency || []).map((x) => [x.name, fmtPhone(x.phone) || x.phone]), ...(v.vehicles || []).map((x) => ['Car', [x.plate, x.make, x.color].filter(Boolean).join(' ')]), !(v.emergency || []).length && !(v.vehicles || []).length ? ['None added', ''] : null]],
+        ]),
+        fields: () => [{ name: 'sendSms', label: 'Send the serial number by SMS', type: 'checkbox' }] },
+    ];
+    wizard({
+      host: $('[data-wz-host]', m.el), steps, values, finishLabel: 'Add & issue serial', finishIcon: 'key-round',
+      onFinish: async (v) => {
+        const r = await api.post(v.joining === 'new' ? '/admin/households' : '/admin/residents', personBody(v));
+        m.close(); serialCard(r);
+      },
+    });
   };
   const homeOption = (h) => `${avenueName(avenues, h.avenue)} · ${h.house ? `House ${h.house}` : 'No house number'} · ${h.headName || 'no account holder'}${h.headSerial ? ` (${h.headSerial})` : ''}`;
 

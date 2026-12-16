@@ -37,7 +37,7 @@ const routes = [
   { path: '/signin', load: site('signin'), guestOnly: true },
   { path: '/apply', load: site('apply') },
   { path: '/apply/status', load: site('apply-status') },
-  { path: '/join/:token', load: site('join'), title: 'Resident onboarding · Vigilance Homes' },
+  { path: '/join/:token', load: site('join'), title: 'Resident onboarding' },
   { path: '/setup', load: site('setup'), title: 'Set up' },
 
   // The gate (gatemen sign in with name + phone; a pass QR code links to /g/<token>)

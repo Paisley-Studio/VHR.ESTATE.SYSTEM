@@ -1,104 +1,87 @@
-// /join/<token>: a new resident fills in their details from the onboarding link the office sent.
-// Avenue (fixed when the link is for one avenue), house number if they have one, and whether they
-// are starting a new household (they become its account holder) or joining one already registered
-// (spouse, child, tenant, caretaker…). Then their details, emergency contacts and cars. The form
-// arrives under Access applications; once approved they get their serial number by SMS.
-import { html, mount, $, $$, busy } from '../core/dom.js';
-import { icon, alert, empty } from '../components/ui.js';
-import { bindForm } from '../components/form.js';
+// /join/<token>: a new resident fills in their details from the onboarding link the office sent,
+// one short step at a time: 1 Your home (avenue, house number if any) → 2 Your household (new, or
+// joining one already registered) → 3 About you → 4 Emergency contact → 5 Cars → 6 Review & send.
+// The form arrives under Access applications; once approved they get their serial number by SMS.
+import { html, mount, $ } from '../core/dom.js';
+import { icon, empty } from '../components/ui.js';
 import { api } from '../services/api.js';
 import { content, avenueName } from '../services/content.js';
 import { gate } from './gate.js';
 import { formatSerial } from './signin.js';
 import { consentBox, consentGiven } from '../components/consent.js';
 import { TERMS_VERSION } from '../config/legal.js';
-import { today } from '../core/format.js';
-import { personFields, emergencyField, vehiclesField, block, readBlocks, personBody, OWNERSHIP, MEMBER_RELS } from '../components/resident-fields.js';
+import { today, fmtPhone, fmtDate } from '../core/format.js';
+import { relLabel } from '../config/estate.js';
+import { wizard, reviewCards } from '../components/wizard.js';
+import { personFields, emergencyField, vehiclesField, personBody, OWNERSHIP, MEMBER_RELS } from '../components/resident-fields.js';
 
 export default async function join({ el, params }) {
-  document.title = 'Resident onboarding · Vigilance Homes';
   const [{ avenues }, link] = await Promise.all([content(), api.get(`/join/${encodeURIComponent(params.token)}`).catch((e) => ({ error: e.message }))]);
-  const shell = (body, title = 'Resident onboarding', lede = '') => gate({
+  const shell = (body, lede = '') => gate({
     wide: true,
     headline: 'Welcome to Vigilance Homes.',
     copy: 'Tell the estate office who you are and where you live. Once they confirm it you get your own serial number to sign in to the resident portal.',
-    points: [['clipboard-list', 'A few minutes to fill in'], ['user-check', 'The office confirms your details'], ['bell', 'Your serial number by SMS'], ['key-round', 'Pay levies, chat with your avenue and more']],
-    title, lede, body,
+    points: [['clipboard-list', 'Six short steps'], ['user-check', 'The office confirms your details'], ['bell', 'Your serial number by SMS'], ['key-round', 'Pay levies, chat with your avenue and more']],
+    title: link.label || 'Resident onboarding', lede, body,
   });
-  if (link.error) { mount(el, shell(empty({ icon: 'link', title: 'This link does not work', text: link.error }), 'Resident onboarding', html`Already applied? <a href="/apply/status">Check your status</a>.`)); return; }
+  if (link.error) { mount(el, shell(empty({ icon: 'link', title: 'This link does not work', text: link.error }), html`Already applied? <a href="/apply/status">Check your status</a>.`)); return; }
 
   const fixedAvenue = link.avenue && avenues.some((a) => a.id === link.avenue) ? link.avenue : '';
-  let joining = 'new';
-  const values = { avenue: fixedAvenue, house: link.house || '', ownership: 'owner', moveIn: '', relationship: '', emergency: [{}] };
-  const blocks = {
-    home: [
-      { type: 'section', label: 'Your home' },
-      fixedAvenue ? { type: 'static', label: 'Avenue', span: 6, content: html`<b>${avenueName(avenues, fixedAvenue)}</b>` } : { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 6, options: avenues.map((a) => [a.id, `${a.number}. ${a.name}`]) },
-      link.house ? { type: 'static', label: 'House number', span: 6, content: html`<b>${link.house}</b>` } : { name: 'house', label: 'House number (if your home has one)', span: 6, maxlength: 12, hint: 'Leave it blank if your home has no number.' },
-    ],
-    new: [
-      { name: 'ownership', label: 'You are the home\'s', type: 'select', span: 4, options: OWNERSHIP },
-      { name: 'moveIn', label: 'Living here since', type: 'date', span: 4, max: today() },
-      { name: 'ownerName', label: 'Owner\'s name (if you rent)', span: 4, maxlength: 100 },
-    ],
-    existing: [
-      { name: 'relationship', label: 'Your relationship to the account holder', type: 'select', required: true, span: 6, options: MEMBER_RELS },
-      { name: 'holderName', label: 'Account holder\'s name', required: true, span: 6, maxlength: 100 },
-      { name: 'holderSerial', label: 'Their serial number (if you know it)', span: 6, placeholder: 'VHR-03-47JM' },
-    ],
-    person: [{ type: 'section', label: 'About you' }, ...personFields({ idRequired: true })],
-    extras: [
-      { type: 'section', label: 'Emergency contact' }, emergencyField({ required: true }),
-      { type: 'section', label: 'Your cars' }, vehiclesField(),
-      { name: 'note', label: 'Anything the office should know (optional)', type: 'textarea', rows: 3, maxlength: 600 },
-    ],
-  };
+  const values = { avenue: fixedAvenue, house: link.house || '', joining: '', ownership: 'owner', relationship: '', emergency: [{}] };
+  const first = () => String(values.name || '').split(' ')[0];
 
-  mount(el, shell(html`<div data-note></div>
-    <form novalidate>
-      ${block('home', blocks.home, values)}
-      <div class="field mt"><span class="label">Your household</span>
-        <div class="seg" data-joining role="group" aria-label="Your household" style="flex-wrap:wrap">
-          <button type="button" data-j="new" class="active">${icon('house')}New household: I pay the levies</button>
-          <button type="button" data-j="existing">${icon('users-round')}Joining a household already registered</button>
-        </div>
-        <span class="hint" data-jhint></span></div>
-      ${block('new', blocks.new, values)}${block('existing', blocks.existing, values, true)}
-      ${block('person', blocks.person, values)}${block('extras', blocks.extras, values)}
-      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p class="small muted mt">By sending this form you confirm the details are true.</p>${consentBox('join-consent')}
-      <button class="btn btn-primary btn-lg btn-block mt" type="submit">${icon('send')}Send my details</button>
-    </form>`, link.label || 'Resident onboarding', html`Already sent it? <a href="/apply/status">Check your status</a>.`));
+  mount(el, shell(html`<div data-host></div>`, html`Already sent your details? <a href="/apply/status">Check your status</a>.`));
+  const host = $('[data-host]', el);
 
-  const form = $('form', el); const note = $('[data-note]', el);
-  bindForm(form, Object.values(blocks).flat());
-  const setJoining = (k) => {
-    joining = k;
-    $$('[data-j]', form).forEach((b) => b.classList.toggle('active', b.dataset.j === k));
-    $('[data-block="new"]', form).hidden = k !== 'new'; $('[data-block="existing"]', form).hidden = k !== 'existing';
-    $('[data-jhint]', form).textContent = k === 'new' ? 'You become the account holder of this home and receive its levy bills.' : 'For a spouse, child, relative, tenant or caretaker of a home whose account holder is already registered.';
-  };
-  setJoining('new');
-  $('[data-joining]', form).addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) setJoining(b.dataset.j); });
-  const hs = $('[data-field="holderSerial"]', form);
-  hs?.addEventListener('input', () => { if (hs.value.length > 2) hs.value = formatSerial(hs.value); });
+  const steps = [
+    { key: 'home', short: 'Home', title: 'Where do you live?', lead: 'Your avenue, and your house number if your home has one.',
+      fields: () => [
+        fixedAvenue ? { type: 'static', label: 'Avenue', span: 6, content: html`<b>${avenueName(avenues, fixedAvenue)}</b>` } : { name: 'avenue', label: 'Avenue', type: 'select', required: true, span: 6, options: avenues.map((a) => [a.id, `${a.number}. ${a.name}`]) },
+        link.house ? { type: 'static', label: 'House number', span: 6, content: html`<b>${link.house}</b>` } : { name: 'house', label: 'House number (optional)', span: 6, maxlength: 12, hint: 'Leave it blank if your home has no number.' },
+      ] },
+    { key: 'household', short: 'Household', title: 'Your household', lead: 'Are you registering a new household, or joining one that is already registered?',
+      choice: { name: 'joining', options: [
+        ['new', 'A new household', 'I am the owner or main tenant. I receive and pay the levy bills.', 'house'],
+        ['existing', 'Joining a household', 'I am a spouse, child, relative, tenant or caretaker in a home that is already registered.', 'users-round'],
+      ] },
+      fields: (v) => (v.joining === 'new' ? [
+        { name: 'ownership', label: 'You are the home\'s', type: 'select', span: 6, options: OWNERSHIP },
+        { name: 'moveIn', label: 'Living here since (optional)', type: 'date', span: 6, max: today() },
+        { name: 'ownerName', label: 'Owner\'s name (if you rent)', span: 12, maxlength: 100 },
+      ] : v.joining === 'existing' ? [
+        { name: 'relationship', label: 'Your relationship to the account holder', type: 'select', required: true, span: 12, options: MEMBER_RELS },
+        { name: 'holderName', label: 'Account holder\'s name', required: true, span: 6, maxlength: 100 },
+        { name: 'holderSerial', label: 'Their serial number (if you know it)', span: 6, placeholder: 'VHR-03-47JM' },
+      ] : []) },
+    { key: 'you', short: 'You', title: 'About you', lead: 'These go onto your resident record. Your serial number is sent to this phone.', fields: () => personFields({ idRequired: true }) },
+    { key: 'contact', short: 'Emergency', title: 'Emergency contact', lead: 'Someone the estate can call if something happens and they cannot reach you.', fields: () => [emergencyField({ required: true })] },
+    { key: 'cars', short: 'Cars', title: 'Your cars', lead: 'Optional. It helps the gate recognise your cars. Tap Next if you have none.',
+      fields: () => [vehiclesField(), { name: 'note', label: 'Anything the office should know (optional)', type: 'textarea', rows: 2, maxlength: 600 }] },
+    { key: 'review', short: 'Send', title: 'Check and send', lead: 'Check everything once. Tap Edit to change anything.',
+      review: (v) => reviewCards([
+        ['home', 'Home', [['Avenue', avenueName(avenues, v.avenue)], ['House number', v.house || 'None']]],
+        ['household', 'Household', v.joining === 'new'
+          ? [['You are', 'Account holder (new household)'], ['Occupy as', v.ownership === 'tenant' ? 'Tenant' : 'Owner'], v.ownerName ? ['Owner', v.ownerName] : null, v.moveIn ? ['Since', fmtDate(v.moveIn)] : null]
+          : [['You are the', relLabel(v.relationship)], ['Account holder', v.holderName], v.holderSerial ? ['Their serial', v.holderSerial] : null]],
+        ['you', 'About you', [['Name', v.name], ['Phone', fmtPhone(v.phone)], v.altPhone ? ['Other phone', fmtPhone(v.altPhone)] : null, ['ID / passport', v.idNo], ['Email', v.email]]],
+        ['contact', 'Emergency', (v.emergency || []).map((x) => [x.name + (x.relation ? ` (${x.relation})` : ''), fmtPhone(x.phone) || x.phone])],
+        ['cars', 'Cars', (v.vehicles || []).length ? v.vehicles.map((x) => [x.plate, [x.make, x.color].filter(Boolean).join(', ')]) : [['Cars', 'None']]],
+      ]),
+      after: () => html`<div class="mt">${consentBox('join-consent')}</div><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" data-hp>` },
+  ];
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const { values: v, valid } = readBlocks(form, blocks);
-    if (!valid || form.website.value) return;
-    if (!consentGiven(form)) { mount(note, alert('Please tick the box to accept the Terms and Conditions and acknowledge the Privacy Notice.', 'warn', 'info')); return; }
-    busy($('button[type=submit]', form), async () => {
-      try {
-        const r = await api.post(`/join/${encodeURIComponent(params.token)}`, { ...personBody(v), joining, consent: true, termsVersion: TERMS_VERSION });
-        mount($('.gate-form > div', el), html`
-          <div class="success center"><span class="empty-icon" style="margin:0 auto 12px;background:#E3F4EC;color:#157A55">${icon('circle-check')}</span>
-          <h1>Thank you, ${String(v.name || '').split(' ')[0]}!</h1><p class="lede">Your details are with the estate office. When they approve them you get your serial number by SMS.</p>
-          <span class="ref-big">${r.ref}</span>
-          <p class="muted small">Keep this reference. Check your status any time with it and your phone number.</p>
-          <div class="row row-wrap mt" style="justify-content:center"><a class="btn btn-primary" href="/apply/status?ref=${r.ref}">${icon('search')}Check status</a><a class="btn" href="/">${icon('house')}Estate website</a></div></div>`);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (err) { mount(note, alert(err.message, 'bad', 'circle-x')); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    }, 'Sending');
+  wizard({
+    host, steps, values, finishLabel: 'Send my details',
+    onFinish: async (v, btn, fail) => {
+      if (!consentGiven(host)) { fail('Please tick the box to accept the Terms and Conditions and acknowledge the Privacy Notice.'); return; }
+      if ($('[data-hp]', host)?.value) return;
+      const r = await api.post(`/join/${encodeURIComponent(params.token)}`, { ...personBody(v), consent: true, termsVersion: TERMS_VERSION });
+      mount(host, html`<div class="wz-done"><div class="wz-ring">${icon('circle-check')}</div><h2>Thank you, ${first()}!</h2>
+        <p>Your details are with the estate office. When they approve them you get your serial number by SMS on <b>${fmtPhone(v.phone)}</b>.</p>
+        <span class="ref-big">${r.ref}</span><p class="small muted">Keep this reference. Check your status any time with it and your phone number.</p>
+        <div class="row row-wrap mt" style="justify-content:center"><a class="btn btn-primary" href="/apply/status?ref=${r.ref}">${icon('search')}Check status</a><a class="btn" href="/">${icon('house')}Estate website</a></div></div>`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
   });
+  host.addEventListener('input', (e) => { if (e.target.matches('[data-field="holderSerial"]') && e.target.value.length > 2) e.target.value = formatSerial(e.target.value); });
 }

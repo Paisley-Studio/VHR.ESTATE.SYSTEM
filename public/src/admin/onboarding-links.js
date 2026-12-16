@@ -1,7 +1,7 @@
 // Onboarding links: private /join/<token> links the office sends to new residents (WhatsApp, SMS,
 // QR code). A link may be for one avenue (and even one house) or the whole estate; it can expire and
 // can be switched off at any time. Forms arrive under Access applications for review.
-import { html, mount, raw, $ } from '../core/dom.js';
+import { html, mount, $ } from '../core/dom.js';
 import { icon, badge, empty, alert } from '../components/ui.js';
 import { openModal, confirmDialog } from '../components/modal.js';
 import { formModal } from '../components/form.js';
@@ -67,7 +67,12 @@ export async function openOnboardingLinks({ avenues, scope }) {
     if (q) {
       const l = links.find((x) => x.token === q.dataset.qr);
       const { qrSvg } = await import('../core/qr.js');
-      openModal({ title: 'Onboarding QR code', size: 'sm', body: html`<div class="center stack"><div style="max-width:260px;margin:0 auto">${raw(qrSvg(linkUrl(l), { margin: 2 }))}</div><p class="small muted">New residents scan this with their phone camera to open the form. Print it for the gate or the notice board.</p></div>` });
+      // An <img> of a fixed size: an inline SVG has no width of its own and collapses to nothing in a flex box.
+      const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(linkUrl(l), { margin: 2 }))}`;
+      const name = `VHR-onboarding-${(l.label || 'link').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+      openModal({ title: 'Onboarding QR code', size: 'sm', body: html`<div class="qr-box"><img src="${src}" alt="QR code for the onboarding link" width="240" height="240">
+        <b>${l.label || 'Resident onboarding'}</b><p class="small muted" style="margin:0">New residents scan this with their phone camera to open the form. Download it to print for the gate or the notice board.</p></div>`,
+      foot: html`<button class="btn" data-close>Close</button><span class="spacer"></span><a class="btn btn-primary" href="${src}" download="${name}.svg">${icon('download')}Download</a>` });
       return;
     }
     const off = e.target.closest('[data-off]'); const on = e.target.closest('[data-on]');
