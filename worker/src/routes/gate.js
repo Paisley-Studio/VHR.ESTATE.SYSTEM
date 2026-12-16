@@ -7,7 +7,7 @@
 //   gate app. The guard checks visitors in and out with the time and their initials (gateIn / gateOut).
 //   Visit records: the register of finished, no-show and cancelled passes (estate team and avenue admins).
 import { HttpError } from '../lib/http.js';
-import { text, kePhone, phoneOrThrow, localDay, auditEntry, randomCode } from '../lib/util.js';
+import { text, kePhone, phoneOrThrow, localDay, auditEntry, randomCode, siteOrigin } from '../lib/util.js';
 import { isEstate, isStaff, canAvenue } from '../lib/auth.js';
 import { customToken } from '../lib/token.js';
 import { rateLimit } from '../lib/ratelimit.js';
@@ -83,7 +83,7 @@ export default function register(add) {
     const uid = `g${newId()}`; const now = new Date();
     const g = { name, phone, post: text(body.post, 60), status: 'active', createdAt: now, createdBy: user.name };
     await db.commit([db.write.create(`gatemen/${uid}`, g), db.write.set(...auditEntry(user, 'create', 'gatemen', uid, `Added gateman ${name}`))]);
-    const signin = `${url.origin}/gate/signin`;
+    const signin = `${siteOrigin(env, url)}/gate/signin`;
     const sms = await sendSms(env, db, [{ phone, name }], `Vigilance Homes: hello ${name.split(' ')[0]}, you are set up as a gateman. Open ${signin} and sign in with your name and this phone number. Your phone will remember you.`, 'gate').catch(() => ({ sent: 0 }));
     return { ...gView({ id: uid, ...g }), signin, sent: Boolean(sms?.sent) };
   }, { estate: true });

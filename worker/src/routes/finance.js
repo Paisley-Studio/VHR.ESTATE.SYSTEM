@@ -3,7 +3,7 @@
 import { notify, adminsOf } from '../lib/notify.js';
 import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
-import { text, required, auditEntry, kePhone, phoneOrThrow, isMonth, isDay, localMonth, localDay, num, money, groupBy, fileUrl } from '../lib/util.js';
+import { text, required, auditEntry, kePhone, phoneOrThrow, isMonth, isDay, localMonth, localDay, num, money, groupBy, fileUrl, siteOrigin } from '../lib/util.js';
 import { isEstate, canAvenue, assertAvenue } from '../lib/auth.js';
 import { settle, scopeOf } from '../lib/ledger.js';
 import { readMpesaSms } from '../../../public/src/core/mpesa-sms.js';
@@ -117,7 +117,7 @@ export default function register(add) {
     const headOf = Object.fromEntries(heads.map((r) => [r.household, r]));
     let sent = 0; let queued = 0;
     for (const group of chunks(owed, 10)) {
-      const res = await Promise.all(group.map((o) => { const r = headOf[o.hh]; return r ? sendSms(env, db, [{ phone: r.phone, name: r.name }], `Vigilance Homes: hello ${r.name.split(' ')[0]}, your levy balance is ${money(o.amount)}. Pay in seconds at ${url.origin}/portal/payments (paybill account: ${r.serial}). ${text(body.message, 120)}`.trim(), 'reminder') : { sent: 0, queued: 0 }; }));
+      const res = await Promise.all(group.map((o) => { const r = headOf[o.hh]; return r ? sendSms(env, db, [{ phone: r.phone, name: r.name }], `Vigilance Homes: hello ${r.name.split(' ')[0]}, your levy balance is ${money(o.amount)}. Pay in seconds at ${siteOrigin(env, url)}/portal/payments (paybill account: ${r.serial}). ${text(body.message, 120)}`.trim(), 'reminder') : { sent: 0, queued: 0 }; }));
       res.forEach((x) => { sent += x.sent; queued += x.queued; });
     }
     await db.commit([db.write.set(...auditEntry(user, 'update', 'bills', only || avenue || 'estate', `Sent ${owed.length} payment reminder(s)`))]);

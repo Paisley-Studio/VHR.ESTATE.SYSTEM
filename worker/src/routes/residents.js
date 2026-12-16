@@ -1,7 +1,7 @@
 // Households and residents (estate team / avenue admins) and the account holder's own household page.
 import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
-import { text, required, auditEntry, kePhone, phoneOrThrow, isDay, localDay, localMonth, num, fileUrl, oneOf } from '../lib/util.js';
+import { text, required, auditEntry, kePhone, phoneOrThrow, isDay, localDay, localMonth, num, fileUrl, oneOf, siteOrigin } from '../lib/util.js';
 import { assertAvenue, isResident } from '../lib/auth.js';
 import { createResident } from '../lib/ledger.js';
 import { sendSms } from '../lib/sms.js';
@@ -49,7 +49,7 @@ export default function register(add) {
       ...(altPhones.length ? [db.write.merge(`residents/${rid}`, { altPhones })] : []),
       db.write.set(...auditEntry(user, 'create', 'residents', rid, `Added ${name} (${relationship}) to ${homeLabel(h)}, serial ${serial}`)),
     ]);
-    const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };
+    const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(siteOrigin(env, url), name, serial), 'serial') : { sent: 0 };
     return { rid, serial, name, phone, sms: sms.sent > 0 };
   }, { staff: true });
 
@@ -91,7 +91,7 @@ export default function register(add) {
     if (Object.keys(prof).length) writes.push(db.write.merge(`profiles/${r.id}`, prof));
     writes.push(db.write.set(...auditEntry(user, 'update', 'residents', r.id, `Updated ${r.name}: ${Object.keys(changes).join(', ') || 'no changes'}`)));
     await db.commit(writes);
-    if (changes.serial) await sendSms(env, db, [{ phone: changes.phone || r.phone, name: changes.name || r.name }], serialSms(url.origin, changes.name || r.name, serial), 'serial');
+    if (changes.serial) await sendSms(env, db, [{ phone: changes.phone || r.phone, name: changes.name || r.name }], serialSms(siteOrigin(env, url), changes.name || r.name, serial), 'serial');
     return { ok: true, serial, name: changes.name || r.name, phone: changes.phone || r.phone };
   }, { staff: true });
 
@@ -133,7 +133,7 @@ export default function register(add) {
     await db.commit(writes);
     if (r.serial) await idp.updateUser(r.id, { revoke: true }).catch(() => {}); // the old number's sessions end
     else await idp.updateUser(r.id, { disabled: false }).catch(() => {});
-    const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name: r.name }], serialSms(url.origin, r.name, serial), 'serial') : { sent: 0 };
+    const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name: r.name }], serialSms(siteOrigin(env, url), r.name, serial), 'serial') : { sent: 0 };
     return { ok: true, serial, name: r.name, phone, sms: sms.sent > 0 };
   }, { staff: true });
 
@@ -141,7 +141,7 @@ export default function register(add) {
     const r = await db.get(`residents/${params.id}`);
     if (!r) throw new HttpError(404, 'Resident not found.');
     assertAvenue(user, r.avenue);
-    const res = await sendSms(env, db, [{ phone: r.phone, name: r.name }], serialSms(url.origin, r.name, r.serial), 'serial');
+    const res = await sendSms(env, db, [{ phone: r.phone, name: r.name }], serialSms(siteOrigin(env, url), r.name, r.serial), 'serial');
     return { sent: res.sent > 0 };
   }, { staff: true });
 
@@ -164,7 +164,7 @@ export default function register(add) {
     });
     let sent = 0; let failed = 0; const ok = [];
     for (const r of ready) {
-      const res = await sendSms(env, db, [{ phone: r.phone, name: r.name }], onboardingSms(url.origin, r.name, r.serial), 'activation');
+      const res = await sendSms(env, db, [{ phone: r.phone, name: r.name }], onboardingSms(siteOrigin(env, url), r.name, r.serial), 'activation');
       if (res.sent) { sent += 1; ok.push(r); } else { failed += 1; skipped.push({ id: r.id, name: r.name, reason: res.failed ? 'the message failed' : 'text messages are not set up' }); }
     }
     const now = new Date();
@@ -272,7 +272,7 @@ export async function registerHousehold({ db, env, url, user }, body, { audit = 
   if (opening > 0) await assertOpeningOpen(db);
   if (opening > 0) writes.push(db.write.create(`bills/${localMonth()}_${hid}_sp-opening`, { household: hid, avenue, house, period: localMonth(), type: 'special', carried: true, label: 'Opening balance (arrears)', amount: opening, paid: 0, status: 'unpaid', dueDate: localDay(), createdAt: now }));
   await db.commit(writes);
-  const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(url.origin, name, serial), 'serial') : { sent: 0 };
+  const sms = body.sendSms !== false ? await sendSms(env, db, [{ phone, name }], serialSms(siteOrigin(env, url), name, serial), 'serial') : { sent: 0 };
   return { id: hid, rid, serial, name, phone, sms: sms.sent > 0 };
 }
 

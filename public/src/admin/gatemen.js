@@ -7,10 +7,11 @@ import { confirmDialog } from '../components/modal.js';
 import { toast, toastError } from '../components/toast.js';
 import { api } from '../services/api.js';
 import { fmtPhone, fmtDateTime, phoneRule } from '../core/format.js';
+import { siteOrigin } from '../config/seo.js';
 
 export default async function gatemen({ el }) {
   let rows = [];
-  const signin = `${location.origin}/gate/signin`;
+  const signin = `${siteOrigin()}/gate/signin`;
   mount(el, html`${pageHead({ title: 'Gatemen', icon: 'shield', lede: 'The people at the gate. They sign in on their phone with their name and phone number, scan visitor passes and check visitors in and out.', actions: html`<a class="btn" href="/gate" target="_blank" rel="noopener">${icon('qr-code')}Open the gate app</a><button class="btn btn-primary" data-new>${icon('user-plus')}Add gateman</button>` })}
     <p class="small muted">Gate sign-in link: <a href="${signin}" target="_blank" rel="noopener">${signin}</a></p>
     <section class="card card-flush" data-list><div class="loading"><div class="spinner"></div></div></section>`);

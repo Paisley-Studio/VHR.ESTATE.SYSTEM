@@ -6,6 +6,7 @@
 // Admins get admin matters (new payments, requests, applications); residents get what is theirs
 // (their payments, replies to their requests, direct messages) and estate / avenue notices. Private
 // conversations are never announced to anyone else.
+import { siteOrigin } from './util.js';
 import { newId } from './firestore.js';
 
 // Newest first in plain document-id order (no composite index needed): ids count down with time.
@@ -45,7 +46,8 @@ export async function notify(ctx, n) {
     const seen = new Set(); const subs = [];
     for (const s of lists.flat()) { if (seen.has(s.id) || (n.from && s.uid === n.from)) continue; seen.add(s.id); subs.push(s); }
     const message = (s) => ({ title: doc.title, body: doc.body, url: (s.role !== 'resident' && n.staffLink) || doc.url, tag: n.tag || doc.kind, urgent: n.urgent === true });
-    const subject = ctx.url?.origin?.startsWith('https:') ? ctx.url.origin : 'https://vigilance-homes.pages.dev';
+    const site = siteOrigin(ctx.env, ctx.url);
+    const subject = site.startsWith('https:') ? site : 'https://www.vhr.estate';
     const gone = [];
     for (let i = 0; i < subs.length; i += 25) {
       const res = await Promise.all(subs.slice(i, i + 25).map((s) => sendPush(env, s, message(s), subject)));

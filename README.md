@@ -73,11 +73,15 @@ registers the new household (they become the account holder) or adds them to the
    Optional: `ANTHROPIC_API_KEY` makes the "Ask VHR" website assistant answer with Claude; without it the built-in answers are used.
    Optional: `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_SECRET`;
    `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`.
-6. `npm run deploy` (always publishes to production), open **https://vigilance-homes.pages.dev/setup** (not a `main.` or hash preview link: previews do not receive the secrets), enter the bootstrap secret, create the first administrator (this also creates the ten avenues and chat groups).
+6. `npm run deploy` (always publishes to production), open **https://www.vhr.estate/setup** (vigilance-homes.pages.dev and vhr.estate now redirect there; not a hash preview link: previews do not receive the secrets), enter the bootstrap secret, create the first administrator (this also creates the ten avenues and chat groups).
 7. Console → Team: add avenue admins. Console → Households: register homes (serials go out by SMS). Console → Billing: bill the month.
 8. M-Pesa: register C2B URLs with Safaricom: confirmation `https://<domain>/api/mpesa/c2b/<MPESA_CALLBACK_SECRET>`.
    Set `MPESA_ENV=production` in `wrangler.toml` when live, and tick *M-Pesa prompt* in Console → Settings.
 9. Firebase → Authentication → Settings → Authorised domains: add your domain.
+
+**One address:** every page is served from `https://www.vhr.estate` (`PUBLIC_ORIGIN` in `wrangler.toml`). Visitors on
+`vigilance-homes.pages.dev` or `vhr.estate` are redirected (pages only, never `/api`), so the notification prompt, the
+installed app and every SMS / push / copied link say vhr.estate.
 
 ## Run locally
 

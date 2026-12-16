@@ -8,7 +8,7 @@
 // the one-time code: typing it in (with the phone) signs them in, and they keep using it afterwards.
 // The SMS only ever goes to the number on record, so knowing someone's number reveals nothing.
 import { HttpError } from '../lib/http.js';
-import { text, kePhone } from '../lib/util.js';
+import { text, kePhone, siteOrigin } from '../lib/util.js';
 import { sendSms } from '../lib/sms.js';
 import { rateLimit } from '../lib/ratelimit.js';
 import { ordinal } from '../../../public/src/config/estate.js';
@@ -79,7 +79,7 @@ export default function register(add) {
     await rateLimit({ db, env, request }, 'activate_phone', phone);
     const list = (await residentsByPhone(db, phone)).filter((r) => nameMatches(name, r));
     if (!list.length) throw new HttpError(404, 'We could not find a resident with this name and phone number in the estate register. Try another of your names, or another number you gave the estate, or contact your avenue admin.');
-    const res = await sendSms(env, db, [{ phone, name: list[0].name }], activationSms(url.origin, list.slice(0, 4)), 'activation');
+    const res = await sendSms(env, db, [{ phone, name: list[0].name }], activationSms(siteOrigin(env, url), list.slice(0, 4)), 'activation');
     if (!res.sent) throw new HttpError(502, 'We found you, but the SMS could not be sent right now. Please try again in a few minutes, or contact your avenue admin.');
     const now = new Date();
     const dev = await deviceKey(body); // the device that asked: typing the serial there needs no extra code

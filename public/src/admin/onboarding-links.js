@@ -9,8 +9,9 @@ import { toast, toastError } from '../components/toast.js';
 import { api } from '../services/api.js';
 import { avenueName } from '../services/content.js';
 import { fmtDate } from '../core/format.js';
+import { siteOrigin } from '../config/seo.js';
 
-const linkUrl = (l) => `${location.origin}/join/${l.token}`;
+const linkUrl = (l) => `${siteOrigin()}/join/${l.token}`;
 const expired = (l) => l.expiresAt && new Date(l.expiresAt?.seconds ? l.expiresAt.seconds * 1000 : l.expiresAt) < new Date();
 const when = (v) => fmtDate(v?.seconds ? new Date(v.seconds * 1000) : v);
 

@@ -4,6 +4,9 @@ pages_build_output_dir = "public"
 compatibility_date = "2026-10-01"
 
 [vars]
+# The address everything links to: SMS links, push notifications and links copied in the console.
+# Visitors on vigilance-homes.pages.dev or vhr.estate are sent here (functions/_middleware.js).
+PUBLIC_ORIGIN = "https://www.vhr.estate"
 # Firebase project (the same one as in public/src/config/firebase.config.js).
 FIREBASE_PROJECT_ID = "vigilance-homes"
 # M-Pesa Daraja environment: "sandbox" while testing, "production" when the paybill is live.

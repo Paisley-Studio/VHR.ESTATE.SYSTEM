@@ -4,7 +4,7 @@
 import { notify, adminsOf } from '../lib/notify.js';
 import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
-import { text, required, auditEntry, phoneOrThrow, kePhone, oneOf, isEmail } from '../lib/util.js';
+import { text, required, auditEntry, phoneOrThrow, kePhone, oneOf, isEmail, siteOrigin } from '../lib/util.js';
 import { assertAvenue } from '../lib/auth.js';
 import { createResident } from '../lib/ledger.js';
 import { sendSms } from '../lib/sms.js';
@@ -58,7 +58,7 @@ export default function register(add) {
     const now = new Date();
     // The terms the applicant accepted when applying go onto their new resident record.
     const termsWrites = (rid, serial) => (a.terms?.version ? [db.write.merge(`residents/${rid}`, { terms: a.terms }), acceptanceWrite(db, { uid: rid, role: 'resident', account: serial, channel: 'application-approved', version: a.terms.version, at: a.terms.acceptedAt })] : []);
-    const sendApproved = (serial) => sendSms(env, db, [{ phone: a.phone, name: a.name }], `Your Vigilance Homes portal access is approved! ${serialSms(url.origin, a.name, serial)}`, 'approval');
+    const sendApproved = (serial) => sendSms(env, db, [{ phone: a.phone, name: a.name }], `Your Vigilance Homes portal access is approved! ${serialSms(siteOrigin(env, url), a.name, serial)}`, 'approval');
 
     // A new household: the applicant becomes its account holder (onboarding-link forms, mostly).
     if (body.mode === 'new') {

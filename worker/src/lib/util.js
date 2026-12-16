@@ -2,6 +2,8 @@
 import { HttpError } from './http.js';
 import { newId } from './firestore.js';
 
+/** The public address for links people receive (SMS, push): www.vhr.estate, not whichever host served the request. */
+export const siteOrigin = (env, url) => (env?.PUBLIC_ORIGIN || url?.origin || '').replace(/\/+$/, '');
 export const text = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 export const num = (v, { min = 0, max = 1e9 } = {}) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : 0; };
 export const oneOf = (v, list, fallback) => (list.includes(v) ? v : fallback);

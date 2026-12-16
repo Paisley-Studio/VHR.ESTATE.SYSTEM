@@ -18,6 +18,7 @@ import { phoneRule, fmtPhone, downloadCsv, initials, fmtDate, today } from '../c
 import { serialCard } from './households.js';
 import { positionLabel, POSITIONS, OFFICES } from '../config/offices.js';
 import { isAdmin } from '../core/session.js';
+import { siteOrigin } from '../config/seo.js';
 
 export default async function residents({ el, query }) {
   const { avenues } = await content();
@@ -127,7 +128,7 @@ export default async function residents({ el, query }) {
       const n = picked.size; const send = $('[data-send]', m.el);
       send.disabled = !n; mount(send, html`${icon('send')}${n ? `Send to ${n} resident${n === 1 ? '' : 's'}` : 'Send'}`);
       const first = pool.find((r) => picked.has(r.id)) || l[0] || pool[0];
-      mount($('[data-preview]', m.el), first ? onboardingSms(location.origin, first.name, first.serial) : 'Choose a resident to see their message.');
+      mount($('[data-preview]', m.el), first ? onboardingSms(siteOrigin(), first.name, first.serial) : 'Choose a resident to see their message.');
     };
     $('[data-who]', m.el).addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (!b) return; who = b.dataset.w; $$('[data-w]', m.el).forEach((x) => x.classList.toggle('active', x === b)); draw2(); });
     $('[data-actav]', m.el)?.addEventListener('change', (e) => { avf = e.target.value; draw2(); });

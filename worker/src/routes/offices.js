@@ -13,7 +13,7 @@
 // removing a position takes effect at once.
 import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
-import { text, kePhone, auditEntry } from '../lib/util.js';
+import { text, kePhone, auditEntry, siteOrigin } from '../lib/util.js';
 import { customToken } from '../lib/token.js';
 import { sendSms, smsReady } from '../lib/sms.js';
 import { rateLimit } from '../lib/ratelimit.js';
@@ -150,7 +150,7 @@ export default function register(add) {
     let sms = 0;
     if (added.length && body.sms !== false && r.phone && smsReady(env)) {
       const o = POSITIONS[added[0]].office;
-      sms = (await sendSms(env, db, [{ phone: r.phone, name: r.name }], `Vigilance Homes: ${String(r.name).split(' ')[0]}, you have been appointed ${added.map(positionLabel).join(' and ')}. Open your resident portal and tap "${OFFICES[o].short}", or sign in at ${url.origin}/admin/${o} with your serial number.`, 'notice')).sent;
+      sms = (await sendSms(env, db, [{ phone: r.phone, name: r.name }], `Vigilance Homes: ${String(r.name).split(' ')[0]}, you have been appointed ${added.map(positionLabel).join(' and ')}. Open your resident portal and tap "${OFFICES[o].short}", or sign in at ${siteOrigin(env, url)}/admin/${o} with your serial number.`, 'notice')).sent;
     }
     return { ok: true, positions, sms };
   }, { admin: true });

@@ -3,9 +3,10 @@
 // PDF, as PNG images, shared, or printed. No libraries: the PDF is a few JPEG pages written by hand.
 import { fmtPhone } from '../core/format.js';
 import { drawQr } from '../core/qr.js';
+import { siteOrigin } from '../config/seo.js';
 
 /** The link inside a pass QR code (/g/<token>): opens the pass in the gate app for the gateman who scans it. */
-export const gateUrl = (v) => `${location.origin}/g/${v.qr}`;
+export const gateUrl = (v) => `${siteOrigin()}/g/${v.qr}`;
 
 const W = 1240; const H = 1754; const M = 80; // A4 at 150 dpi
 const NAVY = '#01406D'; const TEAL = '#01B4BA'; const INK = '#0F2438'; const MUTED = '#5B6B7B'; const LINE = '#D5DEE6';
