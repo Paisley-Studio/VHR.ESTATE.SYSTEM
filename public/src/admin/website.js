@@ -46,10 +46,13 @@ export default async function website({ el, query }) {
     const form = $('[data-form]', editor);
     bindForm(form, fields);
     dirty = false;
-    const mark = () => { dirty = true; mount($('[data-state]', editor), 'Unsaved changes'); };
+    // Only the first change writes the note. Writing it on every change used to loop forever: the note
+    // lives inside the form, so writing it was itself a change the watcher below reacted to.
+    const mark = () => { if (dirty) return; dirty = true; const s = $('[data-state]', editor); if (s) s.textContent = 'Unsaved changes'; };
     form.addEventListener('input', mark); form.addEventListener('change', mark); form.addEventListener('lines-change', mark);
-    // An image chosen from the picker changes the field without an input event.
-    new MutationObserver(mark).observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+    // An image chosen from the picker changes its preview without an input event: watch only the previews.
+    const watch = new MutationObserver(mark);
+    $$('[data-prev]', form).forEach((p) => watch.observe(p, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] }));
     dirty = false;
   };
 

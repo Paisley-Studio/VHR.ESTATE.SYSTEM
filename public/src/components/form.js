@@ -110,13 +110,14 @@ export function bindForm(root, fields) {
         if (!url) return;
         $('input', wrap).value = url;
         mount($('[data-prev]', wrap), html`<img src="${url}" alt="">`);
+        $('input', wrap).dispatchEvent(new Event('input', { bubbles: true }));
       });
       return;
     }
     const pickPdf = e.target.closest('[data-pick-file]');
     if (pickPdf) {
       const wrap = pickPdf.closest('.img-field');
-      import('./media-picker.js').then((m) => m.pickFile(pickPdf.dataset.pickFile || 'pdf')).then((url) => { if (url) $('input', wrap).value = url; });
+      import('./media-picker.js').then((m) => m.pickFile(pickPdf.dataset.pickFile || 'pdf')).then((url) => { if (url) { $('input', wrap).value = url; $('input', wrap).dispatchEvent(new Event('input', { bubbles: true })); } });
       return;
     }
     const add = e.target.closest('[data-line-add]');
