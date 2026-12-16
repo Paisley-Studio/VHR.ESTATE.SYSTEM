@@ -1,7 +1,8 @@
 // /signin for residents. No accounts or passwords: a resident proves who they are with the serial
 // number the estate issued them plus their phone number, and this phone then remembers them.
 //
-//  1. First time on a phone ("activate"): they enter their name (one name is enough) and phone. When
+//  Default ("signin"): serial number + phone; a new device gets a one-time SMS code ("otp").
+//  1. Forgot the serial ("activate"): they enter their name (one name is enough) and phone. When
 //     both match the estate register, their serial number is sent to that phone by SMS (Mobilesasa).
 //  2. "code": they type the serial from the SMS (phones offer it from the message: one-time-code)
 //     and they are in.
@@ -52,7 +53,7 @@ const keep = '';
 export default async function signin({ el, query, navigate }) {
   document.title = 'Resident sign-in · Vigilance Homes';
   const me = remembered();
-  let mode = query.activate ? 'activate' : query.serial ? 'signin' : me ? (me.phone && !signedOut() ? 'auto' : 'welcome') : 'activate';
+  let mode = query.activate ? 'activate' : query.serial ? 'signin' : me ? (me.phone && !signedOut() ? 'auto' : 'welcome') : 'signin';
   let sent = null; // { to, count, name, phone } after the SMS went out
   let pending = null; // { serial, phone, challenge, to, resendIn } while a new device enters its SMS code
   mount(el, gate({
@@ -74,9 +75,9 @@ export default async function signin({ el, query, navigate }) {
     const texts = {
       welcome: me?.phone ? `Welcome back${me.name ? `, ${me.name}` : ''}. This device remembers you.` : `Welcome back${me?.name ? `, ${me.name}` : ''}. Enter your phone number to open your portal.`,
       auto: `Welcome back${me?.name ? `, ${me.name}` : ''}. Opening your portal…`,
-      activate: 'First time on this phone? Tell us who you are and we will text your serial number to the phone the estate has on record.',
+      activate: 'Forgot your serial number? Tell us who you are and we will text it to the phone the estate has on record.',
       code: 'Enter the serial number we just sent you by SMS.',
-      signin: 'Enter your serial number and your phone number.',
+      signin: 'Enter your serial number and the phone number the estate has on record. We text a one-time code to that phone to confirm it is you.',
       otp: 'New device: enter the 6-digit code we sent by SMS. You only do this once on each phone or computer.',
     };
     if (lede) lede.textContent = texts[mode];
@@ -92,7 +93,7 @@ export default async function signin({ el, query, navigate }) {
         ${phoneField('aphone')}
         ${consentBox('aconsent')}
         <button class="btn btn-primary btn-lg btn-block" type="submit">${icon('message-square')}Text me my serial number</button>
-        <p class="small center"><button class="link-btn" type="button" data-go="signin">I already have my serial number</button></p></form>`);
+        <p class="small center"><button class="link-btn" type="button" data-go="signin">Back: sign in with my serial number</button></p></form>`);
     if (mode === 'code') mount(step, html`<form novalidate class="stack mt" data-form="code">
         ${serialField('Serial number from the SMS', true)}
         <input type="hidden" name="phone" value="${sent.phone}">
@@ -110,7 +111,7 @@ export default async function signin({ el, query, navigate }) {
         ${phoneField('phone')}
         ${keep}
         <button class="btn btn-primary btn-lg btn-block" type="submit">${icon('log-in')}Open my portal</button>
-        <p class="small center"><button class="link-btn" type="button" data-go="activate">First time? Get my serial number by SMS</button></p></form>`);
+        <p class="small center"><button class="link-btn" type="button" data-go="activate">Forgot your serial number? Send it to my phone</button></p></form>`);
     const s = $('#serial', step);
     if (s) {
       if (mode === 'signin' && query.serial && SERIAL.test(formatSerial(query.serial))) s.value = formatSerial(query.serial);
@@ -144,7 +145,7 @@ export default async function signin({ el, query, navigate }) {
 
   step.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
-    if (go === 'forget') { forget(); mode = 'activate'; draw(); return; }
+    if (go === 'forget') { forget(); mode = 'signin'; draw(); return; }
     if (go === 'newphone') { draw.askPhone = true; draw(); return; }
     if (go === 'otpresend') { busy(e.target, async () => { try { await open(pending.serial, pending.phone, true, true); } catch (err) { say(authMessage(err)); } }, 'Sending'); return; }
     if (go === 'resend') { busy(e.target, async () => { try { await sendSerial(sent.nameTyped, sent.phone); } catch (err) { say(err.message); } }, 'Sending'); return; }
