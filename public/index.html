@@ -47,15 +47,15 @@
     .bw-est { background-color: #2C6FBF; background-image: url('/assets/img/splash-estate.webp'); background-position: 50% 50%; }
     .boot-sub { font-size: clamp(.68rem, 2.4vw, .9rem); font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #5B7183; animation: bootIn .6s .1s cubic-bezier(.2, .8, .2, 1) both; }
     :root[data-theme="dark"] .boot-sub { color: #9FB7C6; }
-    .boot-line { position: relative; width: min(220px, 50vw); height: 2px; border-radius: 2px; overflow: hidden; background: rgba(1, 64, 109, .12); margin-top: 4px; }
-    :root[data-theme="dark"] .boot-line { background: rgba(255, 255, 255, .12); }
-    .boot-line::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: #01406D; animation: bootLine 1.2s cubic-bezier(.45, 0, .2, 1) infinite; }
-    :root[data-theme="dark"] .boot-line::after { background: #E5BF5C; }
+    .boot-dots { display: flex; gap: 8px; margin-top: 6px; color: #01406D; }
+    :root[data-theme="dark"] .boot-dots { color: #E5BF5C; }
+    .boot-dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; animation: bootDot 1.05s ease-in-out infinite; }
+    .boot-dots i:nth-child(2) { animation-delay: .15s; } .boot-dots i:nth-child(3) { animation-delay: .3s; }
     @keyframes bootPan { from { background-position: 40% 50%; } to { background-position: 60% 50%; } }
     @keyframes bootIn { from { opacity: 0; transform: translateY(8px); } }
     @keyframes bootOut { to { opacity: 0; } }
-    @keyframes bootLine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-    @media (prefers-reduced-motion: reduce) { .boot-word span, .boot-line::after { animation: none; } }
+    @keyframes bootDot { 0%, 100% { background: transparent; transform: scale(.85); opacity: .55; } 40% { background: currentColor; transform: scale(1.12); opacity: 1; } 70% { background: currentColor; transform: scale(1); opacity: .9; } }
+    @media (prefers-reduced-motion: reduce) { .boot-word span { animation: none; } .boot-dots i { animation-duration: 2s; } }
   </style>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/icon-32.png">
@@ -109,7 +109,7 @@
 </head>
 <body>
   <div id="app" aria-live="polite">
-    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-word" aria-hidden="true"><span class="bw-vhr">VHR</span><span class="bw-est">ESTATE</span></div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-line" aria-hidden="true"></div></div>
+    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-word" aria-hidden="true"><span class="bw-vhr">VHR</span><span class="bw-est">ESTATE</span></div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
     <!-- prerender -->
     <div class="prerender">
       <header><a href="/"><img src="/assets/brand/logo-dark.png" alt="Vigilance Homes Residency, building a better tomorrow" width="320" height="141"></a>
