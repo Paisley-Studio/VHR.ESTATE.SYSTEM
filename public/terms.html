@@ -35,28 +35,18 @@
   <script src="/theme-init.js"></script>
   <style>
     /* Loading splash: drawn before any stylesheet arrives, so a reload never shows a bare page.
-       VHR ESTATE cut out of a navy frame over the estate gate photo, a gold light tracing the letters (as the Loresho Ridge footer). */
+       The words are cut out of the estate's own photos (the football field in VHR, the gate in ESTATE); a gold light travels round the letters. */
     html.js .prerender { display: none; }
     .boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vw, 18px); padding: 0 4vw; background: #FFFFFF; font-family: Quicksand, system-ui, -apple-system, 'Segoe UI', sans-serif; }
     :root[data-theme="dark"] .boot { background: #011B2E; }
     .boot.boot-out { animation: bootOut .35s ease forwards; pointer-events: none; }
-    .boot-frame { position: relative; width: min(92vw, 1120px); overflow: hidden; isolation: isolate; clip-path: inset(100% 0 0 0); transform: translate3d(0, 40px, 0); animation: bootRise 1.1s cubic-bezier(.2, .8, .2, 1) .05s forwards; }
-    .boot-frame svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .bf-stack { display: none !important; }
-    .bf-bg { fill: #011B2E; }
-    :root[data-theme="dark"] .bf-bg { fill: #032A47; }
-    .bf-img { transform-box: fill-box; transform-origin: 50% 60%; transform: scale(1.3); animation: bootZoom 2.6s cubic-bezier(.2, .8, .2, 1) forwards; }
-    .bf-word, .bf-glint text { font-family: Quicksand, system-ui, sans-serif; font-weight: 700; }
-    .bf-glint text { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-    .gl-o { stroke: #E5BF5C; stroke-width: 1.6; opacity: .6; }
-    .gl-b { stroke: #E5BF5C; stroke-width: 6; stroke-dasharray: 180 490; animation: bootTraceB 3.2s linear infinite; filter: drop-shadow(0 0 7px rgba(229, 191, 92, .95)); }
-    .gl-w { stroke: #FFFFFF; stroke-width: 3; stroke-dasharray: 60 610; animation: bootTraceW 3.2s linear infinite; filter: drop-shadow(0 0 5px rgba(255, 255, 255, .9)); }
-    .bf-stack .gl-o { stroke-width: 2.6; } .bf-stack .gl-b { stroke-width: 9; } .bf-stack .gl-w { stroke-width: 4.6; }
-    @media (max-width: 700px) { .bf-wide { display: none !important; } .bf-stack { display: block !important; } }
-    @keyframes bootRise { to { clip-path: inset(0); transform: none; } }
-    @keyframes bootZoom { to { transform: scale(1); } }
-    @keyframes bootTraceB { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1340; } }
-    @keyframes bootTraceW { from { stroke-dashoffset: -134; } to { stroke-dashoffset: -1474; } }
+    .boot-word { display: block; width: min(84vw, 760px); height: auto; overflow: visible; animation: bootIn .6s cubic-bezier(.2, .8, .2, 1) both; }
+    .boot-word text { font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; }
+    .bw-glint text { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .gl-b { stroke: #E5BF5C; stroke-width: 3.2; stroke-dasharray: 56 244; animation: bootTraceB 3.2s linear infinite; filter: drop-shadow(0 0 5px rgba(229, 191, 92, 1)); }
+    .gl-w { stroke: #FFFFFF; stroke-width: 1.5; stroke-dasharray: 18 282; animation: bootTraceW 3.2s linear infinite; filter: drop-shadow(0 0 2px rgba(255, 255, 255, .9)); }
+    @keyframes bootTraceB { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -600; } }
+    @keyframes bootTraceW { from { stroke-dashoffset: -30; } to { stroke-dashoffset: -630; } }
     .boot-sub { font-size: clamp(.68rem, 2.4vw, .9rem); font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #5B7183; animation: bootIn .6s .1s cubic-bezier(.2, .8, .2, 1) both; }
     :root[data-theme="dark"] .boot-sub { color: #9FB7C6; }
     .boot-dots { display: flex; gap: 8px; margin-top: 6px; color: #01406D; }
@@ -66,9 +56,10 @@
     @keyframes bootIn { from { opacity: 0; transform: translateY(8px); } }
     @keyframes bootOut { to { opacity: 0; } }
     @keyframes bootDot { 0%, 100% { background: transparent; transform: scale(.85); opacity: .55; } 40% { background: currentColor; transform: scale(1.12); opacity: 1; } 70% { background: currentColor; transform: scale(1); opacity: .9; } }
-    @media (prefers-reduced-motion: reduce) { .boot-frame { animation: none; clip-path: none; transform: none; } .bf-img { animation: none; transform: none; } .bf-glint { display: none; } .boot-dots i { animation-duration: 2s; } }
+    @media (prefers-reduced-motion: reduce) { .bw-glint { display: none; } .boot-dots i { animation-duration: 2s; } }
   </style>
-  <link rel="preload" as="image" href="/assets/img/splash-frame.webp" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/img/splash-vhr.webp" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/img/splash-estate.webp" type="image/webp" fetchpriority="high">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/icon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png">
@@ -86,23 +77,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles/base.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/components.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/site.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/pages.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/shell.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/legacy.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/vhr.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/chat.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/stars.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/refine.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/polish.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/flow.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/payments.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/paisley.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/legal.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/offices.css?v=mxrg16ir">
-  <link rel="stylesheet" href="/styles/demo.css?v=mxrg16ir">
+  <link rel="stylesheet" href="/styles/base.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/components.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/site.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/pages.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/shell.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/legacy.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/vhr.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/chat.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/stars.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/refine.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/polish.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/flow.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/payments.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/paisley.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/legal.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/offices.css?v=mxrg6ugg">
+  <link rel="stylesheet" href="/styles/demo.css?v=mxrg6ugg">
   <script type="importmap">
   {
     "imports": {
@@ -121,7 +112,7 @@
 </head>
 <body>
   <div id="app" aria-live="polite">
-    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-frame" aria-hidden="true"><svg class="bf-wide" viewBox="0 0 1400 210" aria-hidden="true"><defs><mask id="bmW"><rect width="1400" height="210" fill="#000"/><g class="bf-word" fill="#fff" font-size="236" text-anchor="middle"><text  x="700" y="188" textLength="1372" lengthAdjust="spacing">VHR ESTATE</text></g></mask></defs><rect class="bf-bg" width="1400" height="210"/><g mask="url(#bmW)"><image class="bf-img" href="/assets/img/splash-frame.webp" width="1400" height="210" preserveAspectRatio="xMidYMid slice"/></g><g class="bf-glint" font-size="236" text-anchor="middle"><text class="gl-o" x="700" y="188" textLength="1372" lengthAdjust="spacing">VHR ESTATE</text><text class="gl-b" x="700" y="188" textLength="1372" lengthAdjust="spacing">VHR ESTATE</text><text class="gl-w" x="700" y="188" textLength="1372" lengthAdjust="spacing">VHR ESTATE</text></g></svg><svg class="bf-stack" viewBox="0 0 800 330" aria-hidden="true"><defs><mask id="bmS"><rect width="800" height="330" fill="#000"/><g class="bf-word" fill="#fff" font-size="180" text-anchor="middle"><text  x="400" y="148" textLength="760" lengthAdjust="spacing">VHR</text><text  x="400" y="310" textLength="760" lengthAdjust="spacing">ESTATE</text></g></mask></defs><rect class="bf-bg" width="800" height="330"/><g mask="url(#bmS)"><image class="bf-img" href="/assets/img/splash-frame.webp" width="800" height="330" preserveAspectRatio="xMidYMid slice"/></g><g class="bf-glint" font-size="180" text-anchor="middle"><text class="gl-o" x="400" y="148" textLength="760" lengthAdjust="spacing">VHR</text><text class="gl-o" x="400" y="310" textLength="760" lengthAdjust="spacing">ESTATE</text><text class="gl-b" x="400" y="148" textLength="760" lengthAdjust="spacing">VHR</text><text class="gl-b" x="400" y="310" textLength="760" lengthAdjust="spacing">ESTATE</text><text class="gl-w" x="400" y="148" textLength="760" lengthAdjust="spacing">VHR</text><text class="gl-w" x="400" y="310" textLength="760" lengthAdjust="spacing">ESTATE</text></g></svg></div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><svg class="boot-word" viewBox="-6 0 712 90" font-size="100" aria-hidden="true"><defs><clipPath id="bmVHR"><text x="0" y="80" textLength="239" lengthAdjust="spacingAndGlyphs">VHR</text></clipPath><clipPath id="bmESTATE"><text x="261" y="80" textLength="439" lengthAdjust="spacingAndGlyphs">ESTATE</text></clipPath></defs><image href="/assets/img/splash-vhr.webp" x="0" y="6" width="239" height="78" preserveAspectRatio="xMidYMid slice" clip-path="url(#bmVHR)"/><image href="/assets/img/splash-estate.webp" x="261" y="6" width="439" height="78" preserveAspectRatio="xMidYMid slice" clip-path="url(#bmESTATE)"/><g class="bw-glint"><text class="gl-b" x="0" y="80" textLength="239" lengthAdjust="spacingAndGlyphs">VHR</text><text class="gl-b" x="261" y="80" textLength="439" lengthAdjust="spacingAndGlyphs">ESTATE</text><text class="gl-w" x="0" y="80" textLength="239" lengthAdjust="spacingAndGlyphs">VHR</text><text class="gl-w" x="261" y="80" textLength="439" lengthAdjust="spacingAndGlyphs">ESTATE</text></g></svg><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
     <!-- prerender -->
     <div class="prerender">
       <header><a href="/"><img src="/assets/brand/logo-dark.png" alt="Vigilance Homes Residency, building a better tomorrow" width="320" height="141"></a>
