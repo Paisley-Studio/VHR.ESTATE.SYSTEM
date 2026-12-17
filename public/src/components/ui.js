@@ -10,7 +10,7 @@ export const icon = (name, cls = '') =>
 
 const TONES = {
   ok: ['paid', 'confirmed', 'approved', 'active', 'done', 'resolved', 'completed', 'closed', 'published', 'collected', 'present', 'valid', 'operational', 'on_duty'],
-  warn: ['pending', 'new', 'open', 'partial', 'draft', 'scheduled', 'in_progress', 'expiring', 'planned', 'acknowledged', 'maintenance'],
+  warn: ['pending', 'returned', 'new', 'open', 'partial', 'draft', 'scheduled', 'in_progress', 'expiring', 'planned', 'acknowledged', 'maintenance'],
   bad: ['unpaid', 'overdue', 'declined', 'rejected', 'escalated', 'missed', 'inactive', 'deactivated', 'expired', 'critical', 'high', 'faulty', 'cancelled'],
   info: ['assigned', 'reviewing', 'medium', 'ongoing', 'on_hold', 'low'],
 };

@@ -5,7 +5,8 @@
 // confirm; the estate levy is paid to the estate bank account and matched from the bank statement.
 // Integration ON: the M-Pesa prompt (confirmed automatically) or paybill + code, as before.
 import { html, mount, $, $$, busy } from '../core/dom.js';
-import { icon, card, empty, status, badge } from '../components/ui.js';
+import { icon, card, empty, status, badge, alert } from '../components/ui.js';
+import { formModal } from '../components/form.js';
 import { openModal } from '../components/modal.js';
 import { toast, toastError } from '../components/toast.js';
 import { session } from '../core/session.js';
@@ -165,8 +166,9 @@ export default async function payments({ el, query }) {
       ${calendar(st.estate, { title: titles.estate, rate: c.estate.levies.estate })}
       ${st.avenue ? calendar(st.avenue, { title: titles.avenue, rate: Number(av?.levy) || 0 }) : ''}`
       : empty({ icon: 'calendar-days', title: 'No bills yet', text: 'Monthly levies appear here when the estate bills them.' }));
-    mount($('[data-pays]', el), pays.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Received</th><th>To</th><th>Method</th><th class="right">Amount</th><th>Status</th><th></th></tr></thead><tbody>
-      ${[...pays].sort((a, b) => paidMonth(b).localeCompare(paidMonth(a)) || millis(b.createdAt) - millis(a.createdAt)).map((p) => html`<tr><td>${paidWhen(p)}</td><td>${p.levyLabel || (p.scope === 'avenue' ? 'Avenue' : 'Estate')}</td><td>${METHOD[p.method] || p.method}${p.ref ? html`<br><small class="muted mono">${p.ref}</small>` : ''}${p.method === 'adjustment' && p.note ? html`<br><small class="muted">${p.note}</small>` : ''}</td><td class="right mono">${money(p.amount)}</td><td>${p.status === 'pending' ? badge(p.recon?.state === 'match' ? 'Found on the bank statement' : 'Under review', p.recon?.state === 'match' ? 'ok' : 'warn') : status(p.status)}${p.status === 'rejected' && p.failReason ? html`<br><small class="muted">${p.failReason}</small>` : ''}</td><td class="right">${p.status === 'confirmed' && p.method !== 'adjustment' ? html`<a class="btn btn-sm" href="/portal/receipts/${p.id}">${icon('receipt')}Receipt</a>` : ''}</td></tr>`)}
+    const back = pays.filter((p) => p.status === 'returned');
+    mount($('[data-pays]', el), pays.length ? html`${back.length ? html`<div class="mb">${alert(`Finance sent ${back.length === 1 ? 'a payment' : `${back.length} payments`} back for you to correct. Press "Correct and resend" below.`, 'warn', 'undo-2')}</div>` : ''}<div class="table-wrap"><table class="table"><thead><tr><th>Received</th><th>To</th><th>Method</th><th class="right">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+      ${[...pays].sort((a, b) => paidMonth(b).localeCompare(paidMonth(a)) || millis(b.createdAt) - millis(a.createdAt)).map((p) => html`<tr><td>${paidWhen(p)}</td><td>${p.levyLabel || (p.scope === 'avenue' ? 'Avenue' : 'Estate')}</td><td>${METHOD[p.method] || p.method}${p.ref ? html`<br><small class="muted mono">${p.ref}</small>` : ''}${p.method === 'adjustment' && p.note ? html`<br><small class="muted">${p.note}</small>` : ''}</td><td class="right mono">${money(p.amount)}</td><td>${p.status === 'pending' ? badge(p.recon?.state === 'match' ? 'Found on the bank statement' : 'Under review', p.recon?.state === 'match' ? 'ok' : 'warn') : status(p.status)}${p.status === 'rejected' && p.failReason ? html`<br><small class="muted">${p.failReason}</small>` : ''}${p.status === 'returned' ? html`<br><small class="text-bad">${p.returnReason || 'Please correct this payment.'}</small>` : ''}</td><td class="right">${p.status === 'confirmed' && p.method !== 'adjustment' ? html`<a class="btn btn-sm" href="/portal/receipts/${p.id}">${icon('receipt')}Receipt</a>` : ''}${p.status === 'returned' ? html`<button class="btn btn-sm btn-primary" data-fix="${p.id}">${icon('pencil')}Correct and resend</button>` : ''}</td></tr>`)}
     </tbody></table></div>` : empty({ icon: 'hand-coins', title: 'No payments yet' }));
   };
   bindCalendars(el, () => st, titles, '/portal/receipts');
@@ -176,6 +178,16 @@ export default async function payments({ el, query }) {
   ];
   db.get('households', session.hh).then((h) => { home = h || {}; draw(); }).catch(() => {});
   el.addEventListener('click', (e) => {
+    const fx = e.target.closest('[data-fix]');
+    if (fx) {
+      const p = pays.find((x) => x.id === fx.dataset.fix);
+      if (p) formModal({ title: 'Correct your payment', size: 'md', submitLabel: 'Send again', values: { ref: p.ref, amount: p.amount, paidOn: p.paidOn || '', note: p.note || '' },
+        intro: alert(html`<b>Finance says:</b> ${p.returnReason || 'Please check this payment.'}`, 'warn', 'undo-2'),
+        fields: [{ name: 'ref', label: 'Payment code (from the M-Pesa or bank message)', required: true, span: 6 }, { name: 'amount', label: 'Amount paid (KES)', type: 'number', required: true, min: 1, span: 6 },
+          { name: 'paidOn', label: 'Date you paid', type: 'date', span: 6 }, { name: 'note', label: 'Note for Finance (optional)', span: 6 }],
+        onSubmit: async (v) => { await api.post(`/pay/${p.id}/resubmit`, v); toast('Sent again. Finance will check it against the bank statement.'); } });
+      return;
+    }
     if (e.target.closest('[data-pay]') && !e.target.closest('.stmt')) payModal(bills, c.estate, myAvenue());
     if (e.target.closest('[data-csv]')) downloadCsv(`VHR-statement-${session.serial}.csv`, ['Account', 'Month', 'Levy (KES)', 'Paid in month (KES)', 'Balance at month end (KES)', 'Month status'],
       Object.entries(st).flatMap(([k, s]) => statementRows(s, k === 'avenue' ? titles.avenue : 'Estate kitty')));

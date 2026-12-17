@@ -20,16 +20,24 @@ const BY = { serial: 'serial number', phone: 'phone number', name: 'name', manua
 
 export default async function bank({ el }) {
   const { avenues } = await content();
-  let txns = []; let imports = []; let homes = null; let tab = 'matched'; let q = '';
+  let txns = []; let imports = []; let homes = null; let tab = 'matched'; let q = ''; let doc = '';
   mount(el, html`
     ${pageHead({ title: 'Bank statements', icon: 'landmark', lede: 'Upload the estate bank statement; payments are matched to households and allocated to their estate levy with a receipt.', actions: html`<button class="btn" data-csv>${icon('download')}CSV</button><button class="btn btn-primary" data-upload>${icon('upload')}Upload statement</button>` })}
     <div class="stats" data-stats></div>
-    <div class="row row-wrap" style="justify-content:space-between"><div data-tabs></div><div class="row row-wrap"><label class="search" style="min-width:220px">${icon('search')}<input class="input" placeholder="Narration, name, house, phone" data-q></label><span data-bulk></span></div></div>
+    <div class="row row-wrap" style="justify-content:space-between"><div data-tabs></div><div class="row row-wrap"><select class="select" data-doc style="width:auto;max-width:320px" aria-label="Statement"></select><label class="search" style="min-width:220px">${icon('search')}<input class="input" placeholder="Narration, name, house, phone" data-q></label><span data-bulk></span></div></div>
     <div data-list class="mt"><div class="loading"><div class="spinner"></div></div></div>`);
 
   const households = async () => { homes ||= (await db.list('households', { limit: 4000 })).filter((h) => h.status !== 'moved_out'); return homes; };
-  const shown = () => txns.filter((t) => (t.status === tab || (tab === 'matched' && t.status === 'allocating')) && (!q || `${t.description} ${t.reference} ${t.payerName} ${t.house} ${t.phone} ${t.serial}`.toLowerCase().includes(q)));
+  // One statement only, or every statement: a line belongs to every statement that showed it.
+  const inDoc = (t) => { if (!doc) return true; const i = imports.find((x) => x.id === doc); return i ? (Array.isArray(i.lineIds) ? i.lineIds.includes(t.id) : t.importId === i.id) : true; };
+  const shown = () => scoped().filter((t) => (t.status === tab || (tab === 'matched' && t.status === 'allocating')) && (!q || `${t.description} ${t.reference} ${t.payerName} ${t.house} ${t.phone} ${t.serial}`.toLowerCase().includes(q)));
+  let scopedCache = null;
+  const scoped = () => (scopedCache ||= txns.filter(inDoc));
   const draw = () => {
+    scopedCache = null;
+    const sel = $('[data-doc]', el);
+    if (sel) mount(sel, html`<option value="">All statements</option>${imports.map((i) => html`<option value="${i.id}" ${i.id === doc ? 'selected' : ''}>${i.fileName || 'Statement'} · ${fmtDate(i.from)} – ${fmtDate(i.to)}</option>`)}`);
+    const txns = scoped();
     const n = (s) => txns.filter((t) => t.status === s).length;
     const allocated = txns.filter((t) => t.status === 'allocated');
     mount($('[data-stats]', el), html`
@@ -125,12 +133,13 @@ export default async function bank({ el }) {
     [b, t] = by('data-reopen'); if (t) { busy(b, async () => { try { await api.post(`/admin/bank/txns/${t.id}/reopen`, {}); toast('Reopened.'); } catch (err) { toastError(err); } }); return; }
     const bulk = e.target.closest('[data-bulk-go]');
     if (bulk) {
-      const n = txns.filter((x) => x.status === 'matched').length;
+      const ids = scoped().filter((x) => x.status === 'matched').map((x) => x.id); const n = ids.length;
       if (!await confirmDialog({ title: `Allocate ${n} payments?`, text: 'Each matched payment is applied to its household\'s estate bills (oldest first) and a receipt is issued. Check the "Check" and "Likely" matches first if unsure.', confirmLabel: 'Allocate all' })) return;
-      busy(bulk, async () => { try { const r = await api.post('/admin/bank/allocate', {}); toast(`Allocated ${r.done} payments (${money(r.total)}).${r.failed.length ? ` ${r.failed.length} could not be allocated.` : ''}`, r.failed.length ? 'warn' : 'ok'); } catch (err) { toastError(err); } }, 'Allocating');
+      busy(bulk, async () => { try { const r = await api.post('/admin/bank/allocate', doc ? { ids } : {}); toast(`Allocated ${r.done} payments (${money(r.total)}).${r.failed.length ? ` ${r.failed.length} could not be allocated.` : ''}`, r.failed.length ? 'warn' : 'ok'); } catch (err) { toastError(err); } }, 'Allocating');
     }
   });
   $('[data-q]', el).addEventListener('input', debounce((ev) => { q = ev.target.value.toLowerCase(); draw(); }, 150));
+  $('[data-doc]', el).addEventListener('change', (ev) => { doc = ev.target.value; draw(); });
 
   const subs = [
     db.watch('bank_txns', { orderBy: ['date', 'desc'], limit: 3000 }, (r) => { txns = r; draw(); }, (err) => mount($('[data-list]', el), empty({ icon: 'triangle-alert', title: 'Could not load', text: err.message }))),

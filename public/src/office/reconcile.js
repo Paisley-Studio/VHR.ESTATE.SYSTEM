@@ -1,9 +1,13 @@
 // Review & reconcile (Finance office; read-only for Compliance & Audit).
-// Residents send payments for review (levy, amount, payment code, screenshots). Upload the bank
-// statement and every payment code on it is checked against the submissions:
-//   Ready         the code is on the statement with the same amount: approve them all in one tap
-//   Discrepancies the amount differs, or the code was already used: correct, approve or reject
-//   Not on statement yet   the code is on no statement uploaded so far
+// Residents send payments for review (levy, amount, payment code, screenshots). Finance uploads the
+// estate bank statement and then reconciles AGAINST ONE CHOSEN STATEMENT, optionally only between two
+// dates (a statement from last November can be checked from 1 June only). For every payment the system
+// shows each check: the code is on the statement, the amount agrees, the sender's name and the serial
+// number used belong to the resident, the dates are close, and the code / line is used once.
+//   Checks out          every check passes: approve them all in one tap
+//   Problems            what is wrong and why: approve, correct, send back to the resident, or reject
+//   Not on this statement   dated inside the chosen dates but the code is not on the statement
+//   Unclaimed money     money on this statement that no resident sent a code for
 // Then download the remittance & reconciliation report (PDF with the estate letterhead, or Excel).
 import { html, mount, $, $$, busy, debounce } from '../core/dom.js';
 import { icon, empty, pageHead, tabs, stat, alert, badge } from '../components/ui.js';
@@ -15,95 +19,134 @@ import * as db from '../services/db.js';
 import { api } from '../services/api.js';
 import { uploadFile, pickFiles, fileSize } from '../services/files.js';
 import { content, avenueName } from '../services/content.js';
-import { money, fmtDate, fmtDateTime, sum, millis, today, toDate } from '../core/format.js';
+import { money, fmtDate, fmtDateTime, sum, millis, today } from '../core/format.js';
 import { fileTypeFor } from '../admin/statement-reader.js';
 import { openStatement } from '../components/statement-unlock.js';
 import { drawDocument, exportPages, saveBlob } from '../components/doc-export.js';
 import { powersIn } from '../config/offices.js';
 
 const STATE = {
-  match: ['On the statement', 'ok', 'circle-check'],
+  match: ['Checks out', 'ok', 'circle-check'],
   amount: ['Amount differs', 'warn', 'triangle-alert'],
-  duplicate: ['Code already used', 'bad', 'copy'],
-  missing: ['Not on a statement yet', 'mute', 'hourglass'],
+  payer: ['Confirm who paid', 'warn', 'user-search'],
+  duplicate: ['Code or line already used', 'bad', 'copy'],
+  missing: ['Not on this statement', 'mute', 'hourglass'],
 };
 const levyName = (p) => p.levyLabel || (p.scope === 'avenue' ? 'Avenue levy' : 'Estate levy');
+const CHECK_ICON = (c) => (c.ok ? (c.info ? ['info', 'mute'] : ['circle-check', 'ok']) : c.warn ? ['triangle-alert', 'warn'] : ['circle-x', 'bad']);
 
 export default async function reconcile({ el, route, query }) {
   const { avenues } = await content();
   const office = route.office || 'finance';
-  // A leader without "Payments: add & edit" sees the review but cannot approve, correct or upload.
+  // A leader without "Payments: add & edit" sees the review but cannot reconcile, approve or upload.
   const readOnly = session.role === 'resident' && !powersIn(positions(), office).can('payments', 'edit');
-  let pend = []; let recent = []; let lines = []; let tab = query.tab || 'ready'; let q = '';
+  let pend = []; let recent = []; let lines = []; let imports = []; let tab = query.tab || 'ready'; let q = '';
+  let imp = query.doc || ''; let from = query.from || ''; let to = query.to || '';
+  let run = null; // the last reconciliation against the chosen statement
   const picked = new Set();
 
   mount(el, html`
-    ${pageHead({ title: 'Review & reconcile', icon: 'scan-line', lede: readOnly ? 'Read-only: payments residents sent, checked against the bank statement, and what Finance approved.' : 'Upload the bank statement: every payment code on it is checked against what residents sent. Approve what reconciles, resolve the rest, then send the report.',
-      actions: html`${readOnly ? '' : html`<button class="btn" data-rescan>${icon('rotate-ccw')}Check again</button><button class="btn btn-primary" data-upload>${icon('upload')}Upload bank statement</button>`}<button class="btn" data-report>${icon('file-down')}Reconciliation report</button>` })}
+    ${pageHead({ title: 'Review & reconcile', icon: 'scan-line', lede: readOnly ? 'Read-only: payments residents sent, checked against a chosen bank statement, and what Finance approved.' : 'Choose the bank statement to reconcile against (and, if you like, the dates to check). Every payment is checked: code, amount, sender name, serial number and date. Approve what checks out, fix or send back the rest.',
+      actions: html`${readOnly ? '' : html`<button class="btn btn-primary" data-upload>${icon('upload')}Upload bank statement</button>`}<button class="btn" data-report>${icon('file-down')}Reconciliation report</button><a class="btn btn-ghost" href="/admin/${office}/guide">${icon('book-open')}How it works</a>` })}
+    <section class="card rc-pick" data-pick-doc></section>
     <div class="stats" data-stats></div>
-    <div class="recon-flow">${[['upload', 'Upload the statement', 'CSV, Excel or PDF from the bank'], ['scan-line', 'Codes are scanned', 'Each payment code is looked up'], ['check-check', 'Approve what matches', 'Receipts go to residents at once'], ['file-down', 'Send the report', 'PDF or Excel with the letterhead']].map(([i, t, s], k) => html`<div><span>${k + 1}</span>${icon(i)}<b>${t}</b><small>${s}</small></div>`)}</div>
     <div class="row row-wrap mt" style="justify-content:space-between"><div data-tabs></div><div class="row row-wrap"><label class="search" style="min-width:220px">${icon('search')}<input class="input" placeholder="Name, house, code" data-q></label><span data-bulk></span></div></div>
     <div data-list class="mt"><div class="loading"><div class="spinner"></div></div></div>`);
 
+  const current = () => imports.find((i) => i.id === imp);
+  // Results for the chosen statement: from the run, or (read-only) from what Finance last recorded.
+  const results = () => (run ? run.results : pend.filter((p) => p.recon?.importId === imp));
   const groups = () => {
-    const by = (s) => pend.filter((p) => p.recon?.state === s);
-    return { ready: by('match'), issues: [...by('amount'), ...by('duplicate')], missing: by('missing'), unchecked: pend.filter((p) => !p.recon?.state) };
+    const r = results().filter((p) => pend.some((x) => x.id === p.id));
+    const by = (...s) => r.filter((p) => s.includes(p.recon?.state));
+    return { ready: by('match'), issues: by('amount', 'payer', 'duplicate'), missing: by('missing') };
   };
   const unclaimed = () => lines.filter((t) => t.credit > 0 && ['matched', 'unmatched'].includes(t.status));
+  const docUnclaimed = () => run?.unclaimed || [];
   const approved = () => recent.filter((p) => p.status === 'confirmed' && (p.levy || p.recon || p.submittedAt));
+  const returned = () => recent.filter((p) => p.status === 'returned');
   const filt = (list) => (!q ? list : list.filter((p) => `${p.payerName} ${p.house} ${p.ref} ${p.serial} ${p.description || ''} ${p.receiptNo || ''}`.toLowerCase().includes(q)));
 
   const proofs = (p) => { const list = p.proofs?.length ? p.proofs : p.proof?.url ? [p.proof.url] : []; return list.length ? html`<button class="proof-thumbs" data-proofs="${p.id}" title="See the screenshots">${list.slice(0, 3).map((u) => (/\.pdf$/i.test(u) ? html`<span class="pdf">${icon('file-text')}</span>` : html`<img src="${u}" alt="" loading="lazy">`))}${list.length > 3 ? html`<em>+${list.length - 3}</em>` : ''}</button>` : html`<span class="muted small">None</span>`; };
-  const who = (p) => html`<b>${p.payerName}</b><br><small class="muted">House ${p.house} · ${avenueName(avenues, p.avenue)}</small>`;
-  const bankCell = (p) => (p.recon?.line ? html`<span class="mono">${money(p.recon.bankAmount)}</span><br><small class="muted">${fmtDate(p.recon.bankDate)}</small>` : html`<span class="muted">-</span>`);
+  const where = (p) => [p.house ? `House ${p.house}` : '', avenueName(avenues, p.avenue)].filter(Boolean).join(' · ');
+  const who = (p) => html`<b>${p.payerName}</b><br><small class="muted">${where(p)}${p.serial ? html` · <span class="mono">${p.serial}</span>` : ''}</small>`;
+  const chips = (p) => html`<span class="rc-chips">${(p.recon?.checks || []).filter((c) => !c.info).map((c) => { const [ic, tone] = CHECK_ICON(c); return html`<span class="rc-chip tone-${tone}" title="${c.detail}">${icon(ic)}${c.label}</span>`; })}</span>`;
+  const checkList = (p) => html`<ul class="rc-checks">${(p.recon?.checks || []).map((c) => { const [ic, tone] = CHECK_ICON(c); return html`<li class="tone-${tone}">${icon(ic)}<b>${c.label}</b><span>${c.detail}</span></li>`; })}</ul>`;
+
+  const drawPicker = () => {
+    const box = $('[data-pick-doc]', el);
+    if (!imports.length) {
+      mount(box, html`<div class="rc-pick-empty">${icon('file-spreadsheet')}<div><b>No bank statement uploaded yet</b><span class="muted small">Upload the estate bank statement first. You then choose it here and reconcile against it.</span></div>${readOnly ? '' : html`<button class="btn btn-primary" data-upload>${icon('upload')}Upload bank statement</button>`}</div>`);
+      return;
+    }
+    const c = current();
+    mount(box, html`<form class="rc-pick-form" data-run-form novalidate>
+      <div class="field rc-doc"><label for="rc-doc">${icon('file-text')}Reconcile against this statement</label>
+        <select id="rc-doc" class="select" name="doc">${imports.map((i) => html`<option value="${i.id}" ${i.id === imp ? 'selected' : ''}>${i.fileName || 'Statement'}${i.bank ? ` · ${i.bank}` : ''} · ${fmtDate(i.from)} – ${fmtDate(i.to)} · uploaded ${fmtDate(i.createdAt)}</option>`)}</select></div>
+      <div class="field"><label for="rc-from">Check from <small class="muted">(optional)</small></label><input id="rc-from" class="input" type="date" name="from" value="${from}" min="${c?.from || ''}" max="${c?.to || ''}"></div>
+      <div class="field"><label for="rc-to">Up to <small class="muted">(optional)</small></label><input id="rc-to" class="input" type="date" name="to" value="${to}" min="${c?.from || ''}" max="${c?.to || ''}"></div>
+      ${readOnly ? '' : html`<button class="btn btn-primary" type="submit">${icon('scan-line')}Reconcile</button>`}
+    </form>
+    ${c ? html`<p class="small muted rc-scope">${icon('calendar-days')}<span>The statement covers <b>${fmtDate(c.from)} – ${fmtDate(c.to)}</b>${run ? html`. Checking <b>${fmtDate(run.window.from)} – ${fmtDate(run.window.to)}</b>: ${run.tally.credits} payments in, ${money(run.tally.moneyIn)}` : ''}.${c.fileUrl ? html` <a href="${c.fileUrl}" target="_blank" rel="noopener">Open the file</a>` : ''}${c.lastRun && !run ? html` Last reconciled ${fmtDateTime(c.lastRun.at)} by ${c.lastRun.by}.` : ''}</span></p>` : ''}`);
+  };
 
   const draw = () => {
-    const g = groups();
+    drawPicker();
+    const g = groups(); const doc = docUnclaimed();
     mount($('[data-stats]', el), html`
-      ${stat({ label: 'Sent for review', value: pend.length, icon: 'inbox', hint: money(sum(pend, (p) => p.amount)) })}
-      ${stat({ label: 'Ready to approve', value: g.ready.length, icon: 'circle-check', hint: money(sum(g.ready, (p) => p.amount)), tone: g.ready.length ? 'ok' : '' })}
-      ${stat({ label: 'Discrepancies', value: g.issues.length, icon: 'triangle-alert', hint: 'Need a decision', tone: g.issues.length ? 'bad' : '' })}
-      ${stat({ label: 'Not on a statement yet', value: g.missing.length + g.unchecked.length, icon: 'hourglass', hint: 'Waiting for the next statement' })}
-      ${stat({ label: 'Bank money not claimed', value: money(sum(unclaimed(), (t) => t.credit)), icon: 'landmark', hint: `${unclaimed().length} line${unclaimed().length === 1 ? '' : 's'} no one sent` })}`);
-    mount($('[data-tabs]', el), tabs([['ready', 'Ready to approve', g.ready.length], ['issues', 'Discrepancies', g.issues.length], ['missing', 'Not on statement', g.missing.length + g.unchecked.length], ['bank', 'Unclaimed bank money', unclaimed().length], ['approved', 'Approved']], tab));
+      ${stat({ label: 'Checks out', value: g.ready.length, icon: 'circle-check', hint: money(sum(g.ready, (p) => p.amount)), tone: g.ready.length ? 'ok' : '' })}
+      ${stat({ label: 'Problems', value: g.issues.length, icon: 'triangle-alert', hint: 'Need a decision', tone: g.issues.length ? 'bad' : '' })}
+      ${stat({ label: 'Not on this statement', value: g.missing.length, icon: 'hourglass', hint: run?.tally.outside ? `${run.tally.outside} more dated outside these dates` : 'Dated inside the chosen dates' })}
+      ${stat({ label: 'Money nobody claimed', value: money(sum(doc, (t) => t.credit)), icon: 'landmark', hint: `${doc.length} line${doc.length === 1 ? '' : 's'} on this statement` })}
+      ${stat({ label: 'Waiting for review', value: pend.length, icon: 'inbox', hint: `${returned().length} sent back to residents` })}`);
+    mount($('[data-tabs]', el), tabs([['ready', 'Checks out', g.ready.length], ['issues', 'Problems', g.issues.length], ['missing', 'Not on this statement', g.missing.length], ['bank', 'Unclaimed money', doc.length], ['returned', 'Sent back', returned().length], ['approved', 'Approved']], tab));
     const readyIds = g.ready.map((p) => p.id);
     mount($('[data-bulk]', el), !readOnly && tab === 'ready' && g.ready.length ? html`<button class="btn btn-primary" data-approve-all>${icon('check-check')}Approve ${picked.size && picked.size < g.ready.length ? picked.size : `all ${g.ready.length}`} · ${money(sum(g.ready.filter((p) => !picked.size || picked.has(p.id)), (p) => p.amount))}</button>` : '');
     const list = $('[data-list]', el);
+    if (!imports.length) { mount(list, ''); return; }
+    if (!run && !readOnly && ['ready', 'issues', 'missing', 'bank'].includes(tab)) { mount(list, empty({ icon: 'scan-line', title: 'Choose the statement and press Reconcile', text: 'Only that statement (and the dates you choose) is used. Nothing from other statements is mixed in.' })); return; }
 
     if (tab === 'ready') {
       const rows = filt(g.ready);
-      mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table recon-table"><thead><tr>${readOnly ? '' : html`<th><input type="checkbox" data-pick-all ${picked.size === readyIds.length ? 'checked' : ''}></th>`}<th>Sent</th><th>Resident</th><th>Levy</th><th>Code</th><th class="right">Amount</th><th>Bank</th><th>Proof</th>${readOnly ? '' : html`<th class="right"></th>`}</tr></thead><tbody>
-        ${rows.map((p) => html`<tr class="ok-row">${readOnly ? '' : html`<td><input type="checkbox" data-pick="${p.id}" ${picked.has(p.id) ? 'checked' : ''}></td>`}<td class="nowrap">${fmtDateTime(p.submittedAt || p.createdAt)}</td><td>${who(p)}</td><td>${levyName(p)}</td><td class="mono"><b>${p.ref}</b></td><td class="right mono"><b>${money(p.amount)}</b></td><td>${bankCell(p)}</td><td>${proofs(p)}</td>${readOnly ? '' : html`<td class="right nowrap"><button class="btn btn-sm btn-primary" data-approve="${p.id}">${icon('check')}Approve</button></td>`}</tr>`)}
-      </tbody></table></div><div class="table-foot small muted">${rows.length} payments · <b>${money(sum(rows, (p) => p.amount))}</b> · every code and amount found on the bank statement</div></section>`
-        : empty({ icon: 'scan-line', title: 'Nothing ready yet', text: pend.length ? 'Upload the latest bank statement: payments whose code and amount appear on it show up here.' : 'When residents send payments for review they appear here.', action: readOnly ? '' : html`<button class="btn btn-primary" data-upload>${icon('upload')}Upload bank statement</button>` }));
+      mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table recon-table"><thead><tr>${readOnly ? '' : html`<th><input type="checkbox" data-pick-all ${picked.size === readyIds.length ? 'checked' : ''}></th>`}<th>Resident</th><th>Levy</th><th>Code</th><th class="right">Amount</th><th>On the statement</th><th>Checks</th><th>Proof</th>${readOnly ? '' : html`<th class="right"></th>`}</tr></thead><tbody>
+        ${rows.map((p) => html`<tr class="ok-row">${readOnly ? '' : html`<td><input type="checkbox" data-pick="${p.id}" ${picked.has(p.id) ? 'checked' : ''}></td>`}<td>${who(p)}</td><td>${levyName(p)}</td><td class="mono"><b>${p.ref}</b></td><td class="right mono"><b>${money(p.amount)}</b></td><td><span class="mono">${money(p.recon.bankAmount)}</span><br><small class="muted">${fmtDate(p.recon.bankDate)}${p.recon.bankName ? ` · ${p.recon.bankName}` : ''}</small></td><td>${chips(p)}</td><td>${proofs(p)}</td>${readOnly ? '' : html`<td class="right nowrap"><button class="btn btn-sm btn-primary" data-approve="${p.id}">${icon('check')}Approve</button></td>`}</tr>`)}
+      </tbody></table></div><div class="table-foot small muted">${rows.length} payments · <b>${money(sum(rows, (p) => p.amount))}</b> · code, amount, sender and serial all agree with this statement</div></section>`
+        : empty({ icon: 'scan-line', title: 'Nothing checks out yet', text: 'No payment sent for review has its code and amount on this statement within the chosen dates.' }));
     } else if (tab === 'issues' || tab === 'missing') {
-      const rows = filt(tab === 'issues' ? g.issues : [...g.missing, ...g.unchecked]);
-      mount(list, rows.length ? html`<div class="rc-list">${rows.map((p) => { const s = STATE[p.recon?.state] || ['Not checked yet', 'mute', 'hourglass']; return html`
+      const rows = filt(tab === 'issues' ? g.issues : g.missing);
+      mount(list, rows.length ? html`<div class="rc-list">${rows.map((p) => { const s = STATE[p.recon?.state] || STATE.missing; return html`
         <article class="rc-issue tone-${s[1]}">
-          <div class="rc-head">${icon(s[2])}<b>${s[0]}</b><span class="muted small">${p.recon?.note || 'Upload a statement, or press Check again.'}</span></div>
+          <div class="rc-head">${icon(s[2])}<b>${s[0]}</b><span class="muted small">${who(p)}</span></div>
           <div class="rc-body">
-            <div>${who(p)}</div>
             <div><small class="muted">Levy</small><b>${levyName(p)}</b></div>
             <div><small class="muted">Code</small><b class="mono">${p.ref}</b></div>
-            <div><small class="muted">Resident says</small><b class="mono">${money(p.amount)}</b></div>
-            <div><small class="muted">Bank shows</small>${p.recon?.line ? html`<b class="mono ${Math.abs((p.recon.bankAmount || 0) - p.amount) > 1 ? 'text-bad' : ''}">${money(p.recon.bankAmount)}</b><small class="muted">${fmtDate(p.recon.bankDate)}</small>` : html`<b class="muted">-</b>`}</div>
+            <div><small class="muted">Resident says</small><b class="mono">${money(p.amount)}</b><small class="muted">paid ${fmtDate(p.paidOn || p.submittedAt)}</small></div>
+            <div><small class="muted">Statement shows</small>${p.recon?.line ? html`<b class="mono ${Math.abs((p.recon.bankAmount || 0) - p.amount) > 1 ? 'text-bad' : ''}">${money(p.recon.bankAmount)}</b><small class="muted">${fmtDate(p.recon.bankDate)}</small>` : html`<b class="muted">Not found</b>`}</div>
             <div>${proofs(p)}</div>
           </div>
+          ${checkList(p)}
+          ${p.recon?.bankText ? html`<p class="small muted rc-narr">${icon('landmark')}<span>Bank line: <span class="mono">${p.recon.bankText}</span></span></p>` : ''}
           ${p.financeNote ? html`<p class="small muted">${icon('pencil')} ${p.financeNote}${p.correctedBy ? ` · ${p.correctedBy}` : ''}</p>` : ''}
           ${readOnly ? '' : html`<div class="rc-actions">
-            ${p.recon?.state === 'amount' ? html`<button class="btn btn-sm btn-primary" data-approve-bank="${p.id}">${icon('check')}Approve ${money(p.recon.bankAmount)} (bank amount)</button>` : ''}
-            ${p.recon?.state !== 'duplicate' ? html`<button class="btn btn-sm" data-approve="${p.id}">${icon('check')}Approve ${money(p.amount)}${p.recon?.state === 'missing' || !p.recon ? ' anyway' : ''}</button>` : ''}
-            <button class="btn btn-sm" data-correct="${p.id}">${icon('pencil')}Correct</button>
+            ${p.recon?.state === 'amount' ? html`<button class="btn btn-sm btn-primary" data-approve-bank="${p.id}">${icon('check')}Approve ${money(p.recon.bankAmount)} (statement amount)</button>` : ''}
+            ${p.recon?.state !== 'duplicate' ? html`<button class="btn btn-sm ${p.recon?.state === 'payer' ? 'btn-primary' : ''}" data-approve="${p.id}">${icon('check')}Approve ${money(p.amount)}${p.recon?.state === 'missing' ? ' anyway' : ''}</button>` : ''}
+            <button class="btn btn-sm" data-correct="${p.id}">${icon('pencil')}Correct it myself</button>
+            <button class="btn btn-sm" data-return="${p.id}">${icon('undo-2')}Send back to resident</button>
             <button class="btn btn-sm btn-danger" data-reject="${p.id}">${icon('x')}Reject</button>
           </div>`}
         </article>`; })}</div>`
-        : empty({ icon: 'circle-check', title: tab === 'issues' ? 'No discrepancies' : 'Nothing waiting', text: tab === 'issues' ? 'Every payment checked so far agrees with the bank.' : '' }));
+        : empty({ icon: 'circle-check', title: tab === 'issues' ? 'No problems' : 'Nothing missing', text: tab === 'issues' ? 'Every payment found on this statement agrees with it.' : 'Every payment dated inside these dates was found on this statement.' }));
     } else if (tab === 'bank') {
-      const rows = filt(unclaimed().map((t) => ({ ...t, payerName: t.payerName || '', ref: (t.codes || [])[0] || t.reference || '' })));
-      mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Narration</th><th>Code</th><th class="right">Amount</th><th>Matched to</th><th class="right"></th></tr></thead><tbody>
-        ${rows.map((t) => html`<tr><td class="nowrap">${fmtDate(t.date)}</td><td class="small" style="max-width:320px">${t.description}</td><td class="mono small">${(t.codes || []).join(', ') || '-'}</td><td class="right mono"><b>${money(t.credit)}</b></td><td>${t.household ? html`House ${t.house}<br><small class="muted">by ${t.matchBy || 'name'}</small>` : html`<span class="muted">Nobody yet</span>`}</td><td class="right"><a class="btn btn-sm" href="/admin/${office}/bank">${icon('arrow-right')}Open</a></td></tr>`)}
-      </tbody></table></div><div class="table-foot small muted">Money that arrived in the bank but no resident sent a code for. Allocate it under Bank statements.</div></section>`
-        : empty({ icon: 'landmark', title: 'Every bank credit is accounted for' }));
+      const rows = filt(docUnclaimed().map((t) => ({ ...t, ref: t.codes[0] || t.reference })));
+      mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Narration</th><th>Code</th><th class="right">Amount</th><th>Looks like</th><th class="right"></th></tr></thead><tbody>
+        ${rows.map((t) => html`<tr><td class="nowrap">${fmtDate(t.date)}</td><td class="small" style="max-width:320px">${t.description}</td><td class="mono small">${t.codes.join(', ') || '-'}</td><td class="right mono"><b>${money(t.credit)}</b></td><td>${t.household ? html`${t.house ? `House ${t.house}` : 'A household'} · ${avenueName(avenues, t.avenue)}<br><small class="muted">by ${t.matchBy || 'name'}</small>` : html`<span class="muted">${t.reason || 'Nobody yet'}</span>`}</td><td class="right"><a class="btn btn-sm" href="/admin/${office}/bank">${icon('arrow-right')}Allocate</a></td></tr>`)}
+      </tbody></table></div><div class="table-foot small muted">Money on this statement (within the chosen dates) that no resident sent a code for. Allocate it under Bank statements, or wait for the resident to send their code.</div></section>`
+        : empty({ icon: 'landmark', title: 'Every credit on this statement is accounted for' }));
+    } else if (tab === 'returned') {
+      const rows = filt(returned());
+      mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Sent back</th><th>Resident</th><th>Code</th><th class="right">Amount</th><th>What to correct</th></tr></thead><tbody>
+        ${rows.map((p) => html`<tr><td class="nowrap">${fmtDateTime(p.returnedAt)}<br><small class="muted">${p.returnedBy || ''}</small></td><td>${who(p)}</td><td class="mono">${p.ref}</td><td class="right mono">${money(p.amount)}</td><td class="small">${p.returnReason || ''}</td></tr>`)}
+      </tbody></table></div><div class="table-foot small muted">The resident corrects it in their portal; it comes back here to be checked again.</div></section>` : empty({ icon: 'undo-2', title: 'Nothing sent back' }));
     } else {
       const rows = filt(approved()).sort((a, b) => millis(b.confirmedAt) - millis(a.confirmedAt));
       mount(list, rows.length ? html`<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Approved</th><th>Resident</th><th>Levy</th><th>Code</th><th class="right">Amount</th><th>Receipt</th><th>By</th></tr></thead><tbody>
@@ -112,9 +155,19 @@ export default async function reconcile({ el, route, query }) {
     }
   };
 
+  // ── Reconciling ──
+  const keepUrl = () => history.replaceState(null, '', `${location.pathname}?${new URLSearchParams(Object.entries({ doc: imp, from, to, tab }).filter(([, v]) => v))}`);
+  const reconcileNow = async () => {
+    if (readOnly || !imp) return;
+    mount($('[data-list]', el), html`<div class="loading"><div class="spinner"></div></div>`);
+    try { run = await api.post('/admin/recon/run', { importId: imp, from, to }); } catch (err) { run = null; toastError(err); }
+    await load(false);
+  };
+
   // ── Actions ──
-  const find = (id) => pend.find((p) => p.id === id);
+  const find = (id) => pend.find((p) => p.id === id) || results().find((p) => p.id === id);
   const approve = (ids, extra = {}) => api.post('/admin/recon/approve', { ids, ...extra });
+  const after = async () => { await reconcileNow(); };
   const showProofs = (p) => {
     const list = p.proofs?.length ? p.proofs : [p.proof?.url].filter(Boolean);
     openModal({ title: `${p.payerName} · ${p.ref}`, size: 'lg', body: html`<p class="muted">${levyName(p)} · ${money(p.amount)} · sent ${fmtDateTime(p.submittedAt || p.createdAt)}${p.note ? html`<br>${icon('message-square')} ${p.note}` : ''}</p>
@@ -129,67 +182,100 @@ export default async function reconcile({ el, route, query }) {
     if (!read) return; // cancelled at the password prompt
     if (!read.lines.length) { toast('No statement lines were found in that file.', 'bad'); return; }
     const credits = read.lines.filter((l) => l.credit > 0);
+    const dates = read.lines.map((l) => l.date).filter(Boolean).sort();
     const m = openModal({ title: 'Upload bank statement', size: 'lg', body: html`
-      <div class="recon-upload">${icon('file-spreadsheet')}<div><b>${file.name}</b><span>${read.kind} · ${fileSize(file.size)} · ${read.lines.length} lines · ${credits.length} payments in · ${money(sum(credits, (l) => l.credit))}</span></div></div>
+      <div class="recon-upload">${icon('file-spreadsheet')}<div><b>${file.name}</b><span>${read.kind} · ${fileSize(file.size)} · ${read.lines.length} lines · ${fmtDate(dates[0])} – ${fmtDate(dates.at(-1))} · ${credits.length} payments in · ${money(sum(credits, (l) => l.credit))}</span></div></div>
       ${read.note ? alert(read.note, 'warn') : ''}
-      <div class="field mt"><label>Bank and account (optional)</label><input class="input" data-bank placeholder="e.g. Equity Bank · Estate account"></div>
-      <div class="table-wrap mt" style="max-height:40vh"><table class="table"><thead><tr><th>Date</th><th>Narration</th><th class="right">In</th><th class="right">Out</th></tr></thead><tbody>
+      <div class="form-grid mt">
+        <div class="field span-12"><label>Bank and account (optional)</label><input class="input" data-bank placeholder="e.g. Equity Bank · Estate account"></div>
+        <div class="field span-6"><label>Reconcile from <small class="muted">(optional)</small></label><input class="input" type="date" data-from min="${dates[0]}" max="${dates.at(-1)}"><span class="hint">Leave empty to check the whole statement.</span></div>
+        <div class="field span-6"><label>Up to <small class="muted">(optional)</small></label><input class="input" type="date" data-to min="${dates[0]}" max="${dates.at(-1)}"></div>
+      </div>
+      <div class="table-wrap mt" style="max-height:36vh"><table class="table"><thead><tr><th>Date</th><th>Narration</th><th class="right">In</th><th class="right">Out</th></tr></thead><tbody>
         ${read.lines.slice(0, 60).map((l) => html`<tr><td class="nowrap">${fmtDate(l.date)}</td><td class="small">${l.description}</td><td class="right mono">${l.credit ? money(l.credit) : ''}</td><td class="right mono">${l.debit ? money(l.debit) : ''}</td></tr>`)}
       </tbody></table></div>${read.lines.length > 60 ? html`<p class="tiny muted">…and ${read.lines.length - 60} more lines.</p>` : ''}
-      <p class="tiny muted mt">Lines already imported are skipped. Every payment code in the narrations is checked against what residents sent.</p>`,
+      <p class="tiny muted mt">Payments residents sent are then checked against this statement only, within the dates you chose.</p>`,
       foot: html`<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-go>${icon('scan-line')}Upload and reconcile</button>` });
     $('[data-go]', m.el).addEventListener('click', (e) => busy(e.target.closest('button'), async () => {
       try {
+        const f = $('[data-from]', m.el).value; const t = $('[data-to]', m.el).value;
+        if (f && t && f > t) { toast('The start date is after the end date.', 'bad'); return; }
         const rows = read.lines.map(({ date, description, reference, credit, debit, balance }) => ({ date, description, reference, credit, debit, balance }));
         const up = await uploadFile(new File([file], file.name, { type: fileTypeFor(file.name) }), 'statement');
-        const r = await api.post('/admin/bank/import', { fileUrl: up.url, fileName: file.name, bank: $('[data-bank]', m.el).value, rows });
+        const r = await api.post('/admin/bank/import', { fileUrl: up.url, fileName: file.name, bank: $('[data-bank]', m.el).value, rows, reconcile: false });
         m.close();
-        const c = r.recon || {};
+        imp = r.id; from = f; to = t; tab = 'ready'; picked.clear();
+        await load(false);
+        await reconcileNow();
+        const c = run?.tally || {};
+        tab = c.match ? 'ready' : (c.amount || c.payer || c.duplicate) ? 'issues' : c.missing ? 'missing' : 'bank'; keepUrl(); draw();
         resultModal(r, c);
-        tab = c.match ? 'ready' : (c.amount || c.duplicate) ? 'issues' : tab;
-        await load();
       } catch (err) { toastError(err); }
     }, 'Reconciling'));
   };
 
   const resultModal = (r, c) => openModal({ title: 'Statement reconciled', size: 'md', body: html`
     <div class="recon-result">
-      <div class="ok">${icon('circle-check')}<b>${c.match || 0}</b><span>ready to approve</span></div>
-      <div class="warn">${icon('triangle-alert')}<b>${(c.amount || 0) + (c.duplicate || 0)}</b><span>discrepancies</span></div>
+      <div class="ok">${icon('circle-check')}<b>${c.match || 0}</b><span>check out</span></div>
+      <div class="warn">${icon('triangle-alert')}<b>${(c.amount || 0) + (c.payer || 0) + (c.duplicate || 0)}</b><span>problems to decide</span></div>
       <div class="mute">${icon('hourglass')}<b>${c.missing || 0}</b><span>not on this statement</span></div>
     </div>
-    <p class="small muted mt">${r.added ?? 0} new statement lines imported${r.duplicates ? `, ${r.duplicates} already imported earlier` : ''}. ${r.unmatched ? `${r.unmatched} credits nobody claimed yet.` : ''}</p>` });
+    <p class="small muted mt">${r.added ?? 0} new statement lines saved${r.duplicates ? `, ${r.duplicates} were already saved from an earlier upload (still counted as part of this statement)` : ''}. ${c.unclaimed ? `${c.unclaimed} credits on it nobody has claimed yet.` : ''}</p>` });
 
   el.addEventListener('change', (e) => {
     const one = e.target.closest('[data-pick]');
     if (one) { if (one.checked) picked.add(one.dataset.pick); else picked.delete(one.dataset.pick); draw(); return; }
-    if (e.target.matches('[data-pick-all]')) { picked.clear(); if (e.target.checked) groups().ready.forEach((p) => picked.add(p.id)); draw(); }
+    if (e.target.matches('[data-pick-all]')) { picked.clear(); if (e.target.checked) groups().ready.forEach((p) => picked.add(p.id)); draw(); return; }
+    if (e.target.matches('#rc-from')) { from = e.target.value; return; }
+    if (e.target.matches('#rc-to')) { to = e.target.value; return; }
+    if (e.target.matches('#rc-doc')) { imp = e.target.value; from = ''; to = ''; run = null; picked.clear(); keepUrl(); if (readOnly) draw(); else reconcileNow(); }
+  });
+  el.addEventListener('submit', (e) => {
+    if (!e.target.matches('[data-run-form]')) return;
+    e.preventDefault();
+    const f = e.target;
+    if (f.from.value && f.to.value && f.from.value > f.to.value) { toast('The start date is after the end date.', 'bad'); return; }
+    imp = f.doc.value; from = f.from.value; to = f.to.value; picked.clear(); keepUrl();
+    busy($('button[type=submit]', f), reconcileNow, 'Reconciling');
   });
   el.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; draw(); return; }
+    const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; keepUrl(); draw(); return; }
     if (e.target.closest('[data-upload]')) { upload(); return; }
     if (e.target.closest('[data-report]')) { reportModal(); return; }
     const pr = e.target.closest('[data-proofs]'); if (pr) { const p = find(pr.dataset.proofs) || recent.find((x) => x.id === pr.dataset.proofs); if (p) showProofs(p); return; }
-    const rs = e.target.closest('[data-rescan]');
-    if (rs) { busy(rs, async () => { try { const r = await api.post('/admin/recon/rescan', {}); toast(`Checked ${r.checked}: ${r.match} ready, ${r.amount + r.duplicate} discrepancies, ${r.missing} not on a statement.`); await load(); } catch (err) { toastError(err); } }, 'Checking'); return; }
     const all = e.target.closest('[data-approve-all]');
     if (all) {
       const ready = groups().ready.filter((p) => !picked.size || picked.has(p.id));
-      if (!await confirmDialog({ title: `Approve ${ready.length} payments?`, text: `${money(sum(ready, (p) => p.amount))} in total. Each was found on the bank statement with the same amount. Every resident gets their receipt at once.`, confirmLabel: `Approve ${ready.length}` })) return;
-      busy(all, async () => { try { const r = await approve(ready.map((p) => p.id)); picked.clear(); toast(`Approved ${r.done} payments · ${money(r.total)}.${r.failed.length ? ` ${r.failed.length} could not be approved.` : ''}`, r.failed.length ? 'warn' : 'ok'); await load(); } catch (err) { toastError(err); } }, 'Approving');
+      if (!await confirmDialog({ title: `Approve ${ready.length} payments?`, text: `${money(sum(ready, (p) => p.amount))} in total. Each one's code, amount and sender agree with ${current()?.fileName || 'the statement'}. Every resident gets their receipt at once.`, confirmLabel: `Approve ${ready.length}` })) return;
+      busy(all, async () => { try { const r = await approve(ready.map((p) => p.id)); picked.clear(); toast(`Approved ${r.done} payments · ${money(r.total)}.${r.failed.length ? ` ${r.failed.length} could not be approved.` : ''}`, r.failed.length ? 'warn' : 'ok'); await after(); } catch (err) { toastError(err); } }, 'Approving');
       return;
     }
     const ap = e.target.closest('[data-approve]');
-    if (ap) { const p = find(ap.dataset.approve); busy(ap, async () => { try { const r = await approve([p.id]); if (r.failed.length) throw new Error(r.failed[0]); toast(`Approved · receipt sent to ${p.payerName.split(' ')[0]}.`); await load(); } catch (err) { toastError(err); } }, 'Approving'); return; }
+    if (ap) {
+      const p = find(ap.dataset.approve);
+      if (p.recon?.state && p.recon.state !== 'match' && !await confirmDialog({ title: `Approve ${money(p.amount)} for ${p.payerName}?`, text: `${STATE[p.recon.state]?.[0] || 'Not checked'}: ${p.recon.note || ''}`, confirmLabel: 'Approve anyway' })) return;
+      busy(ap, async () => { try { const r = await approve([p.id]); if (r.failed.length) throw new Error(r.failed[0]); toast(`Approved · receipt sent to ${p.payerName.split(' ')[0]}.`); await after(); } catch (err) { toastError(err); } }, 'Approving');
+      return;
+    }
     const ab = e.target.closest('[data-approve-bank]');
-    if (ab) { const p = find(ab.dataset.approveBank); busy(ab, async () => { try { const r = await approve([p.id], { amounts: { [p.id]: p.recon.bankAmount } }); if (r.failed.length) throw new Error(r.failed[0]); toast(`Approved at the bank amount, ${money(p.recon.bankAmount)}.`); await load(); } catch (err) { toastError(err); } }, 'Approving'); return; }
+    if (ab) { const p = find(ab.dataset.approveBank); busy(ab, async () => { try { const r = await approve([p.id], { amounts: { [p.id]: p.recon.bankAmount } }); if (r.failed.length) throw new Error(r.failed[0]); toast(`Approved at the statement amount, ${money(p.recon.bankAmount)}.`); await after(); } catch (err) { toastError(err); } }, 'Approving'); return; }
     const co = e.target.closest('[data-correct]');
     if (co) {
       const p = find(co.dataset.correct);
       formModal({ title: `Correct ${p.payerName}'s payment`, size: 'md', submitLabel: 'Save and check again', values: { amount: p.amount, ref: p.ref, note: p.financeNote || '' },
         intro: p.recon?.note ? alert(p.recon.note, 'warn', 'triangle-alert') : '',
         fields: [{ name: 'amount', label: 'Amount (KES)', type: 'number', required: true, span: 6 }, { name: 'ref', label: 'Payment code', required: true, span: 6 }, { name: 'note', label: 'Note (kept on the record)', placeholder: 'e.g. Resident typed 0 for O; confirmed by phone' }],
-        onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/correct`, v); toast('Corrected and checked against the statement again.'); await load(); } });
+        onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/correct`, v); toast('Corrected. Checking against the statement again.'); await after(); } });
+      return;
+    }
+    const rt = e.target.closest('[data-return]');
+    if (rt) {
+      const p = find(rt.dataset.return);
+      const why = { amount: `The bank statement shows ${money(p.recon?.bankAmount || 0)}, not ${money(p.amount)}. Please check the amount on your M-Pesa or bank message and correct it.`, payer: 'The bank shows this payment came from a different name or serial number. Please confirm the code is yours and correct it if needed.', duplicate: 'This payment code has already been used. Please check the code on your M-Pesa or bank message.', missing: 'We could not find this payment code on the estate bank statement. Please check the code and the date you paid.' }[p.recon?.state] || '';
+      formModal({ title: `Send back to ${p.payerName}`, size: 'md', submitLabel: 'Send back', values: { reason: why },
+        intro: html`<p class="muted small">The resident gets a notification and sees this message on their payments page. They correct the code, amount or date and send it again; it then comes back here to be checked.</p>`,
+        fields: [{ name: 'reason', label: 'What should they correct?', type: 'textarea', rows: 3, required: true }],
+        onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/return`, v); toast(`Sent back to ${p.payerName.split(' ')[0]} to correct.`); await after(); } });
       return;
     }
     const rj = e.target.closest('[data-reject]');
@@ -197,12 +283,12 @@ export default async function reconcile({ el, route, query }) {
       const p = find(rj.dataset.reject);
       formModal({ title: 'Reject payment', size: 'sm', submitLabel: 'Reject', values: { reason: p.recon?.state === 'duplicate' ? 'This payment code was already used.' : p.recon?.state === 'missing' ? 'We could not find this payment on the estate bank statement.' : '' },
         fields: [{ name: 'reason', label: 'Reason (the resident sees this)', required: true }],
-        onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/reject`, v); toast('Rejected. The resident was told why.'); await load(); } });
+        onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/reject`, v); toast('Rejected. The resident was told why.'); await after(); } });
     }
   });
   $('[data-q]', el).addEventListener('input', debounce((ev) => { q = ev.target.value.toLowerCase(); draw(); }, 150));
 
-  // ── The report ──
+// ── The report ──
   const reportModal = () => {
     const now = today();
     formModal({ title: 'Remittance & reconciliation report', size: 'md', submitLabel: 'Prepare report', values: { from: `${now.slice(0, 8)}01`, to: now, format: 'pdf' },
@@ -262,19 +348,23 @@ export default async function reconcile({ el, route, query }) {
     toast('Report ready.');
   };
 
-  async function load() {
+  async function load(first = true) {
     try {
-      [pend, recent, lines] = await Promise.all([
+      [pend, recent, lines, imports] = await Promise.all([
         db.list('payments', { where: [['status', '==', 'pending']], limit: 1500 }),
         db.list('payments', { orderBy: ['createdAt', 'desc'], limit: 400 }),
         db.list('bank_txns', { where: [['status', 'in', ['matched', 'unmatched']]], limit: 1500 }).catch(() => []),
+        db.list('bank_imports', { orderBy: ['createdAt', 'desc'], limit: 200 }).catch(() => []),
       ]);
       pend = pend.filter((p) => p.ref || p.levy).sort((a, b) => millis(a.submittedAt || a.createdAt) - millis(b.submittedAt || b.createdAt));
+      if (!imports.some((i) => i.id === imp)) { imp = imports[0]?.id || ''; run = null; }
       for (const id of [...picked]) if (!pend.some((p) => p.id === id)) picked.delete(id);
+      if (run) run.results = run.results.filter((p) => pend.some((x) => x.id === p.id));
       draw();
+      if (first && imp && !readOnly) await reconcileNow();
     } catch (err) { mount($('[data-list]', el), empty({ icon: 'triangle-alert', title: 'Could not load', text: err.message })); }
   }
   await load();
-  const timer = setInterval(() => { if (!document.hidden) load(); }, 120_000);
+  const timer = setInterval(() => { if (!document.hidden && !$('.modal')) load(false); }, 120_000);
   return () => clearInterval(timer);
 }

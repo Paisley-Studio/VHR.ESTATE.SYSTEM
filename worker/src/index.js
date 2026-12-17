@@ -59,6 +59,7 @@ const RATE = {
   'POST /push/subscribe': 'profile',
   'POST /auth/office/start': 'lookup',
   'POST /pay/submit': 'manage',
+  'POST /pay/:id/resubmit': 'manage',
 };
 
 const routes = [];

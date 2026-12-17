@@ -59,6 +59,7 @@ const AREAS = {
         // The Treasury's own dashboard and review queue: the estate team does everything the Treasurer does.
         { href: '/admin/finance', label: 'Treasury dashboard', icon: 'landmark', estate: true },
         { href: '/admin/finance/reconcile', label: 'Review & reconcile', icon: 'scan-line', badge: 'review', estate: true },
+        { href: '/admin/finance/guide', label: 'Finance documentation', icon: 'book-open', estate: true },
         { path: 'billing', label: 'Billing & levies', icon: 'receipt', estate: true },
         { path: 'payments', label: 'Payments & receipts', icon: 'hand-coins', badge: 'pays' },
         { path: 'bank', label: 'Bank statements', icon: 'landmark', estate: true },

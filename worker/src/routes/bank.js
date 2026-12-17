@@ -12,7 +12,7 @@ import { HttpError } from '../lib/http.js';
 import { newId } from '../lib/firestore.js';
 import { text, auditEntry, isDay, money, fileUrl, kePhone } from '../lib/util.js';
 import { settle } from '../lib/ledger.js';
-import { codesIn, reconcile } from './recon.js';
+import { codesIn, runAgainst } from './recon.js';
 
 const SKIP_WORDS = new Set(['MPESA', 'M-PESA', 'C2B', 'B2B', 'PAYMENT', 'PAYMENTS', 'FROM', 'TO', 'DEPOSIT', 'TRANSFER', 'REF', 'FT', 'INWARD', 'OUTWARD', 'RTGS', 'EFT', 'PESALINK', 'CASH', 'BY', 'VIA', 'PAYBILL', 'ACCOUNT', 'ACC', 'BANK', 'KCB', 'EQUITY', 'COOP', 'CO-OP', 'NCBA', 'ABSA', 'STANBIC', 'FAMILY', 'DTB', 'CHEQUE', 'CHQ', 'FUNDS', 'FOR', 'THE', 'AND', 'LEVY', 'LEVIES', 'ESTATE', 'VHR', 'VIGILANCE', 'HOMES', 'RESIDENCY', 'AGENT', 'MOBILE', 'ONLINE', 'APP', 'POS', 'ATM']);
 const CHARGES = /\b(INTEREST|CHARGES?|FEES?|LEDGER|EXCISE|DUTY|TAX|COMMISSION|REVERSAL|REVERSED|SMS ALERT|MAINTENANCE FEE|WITHHOLDING)\b/i;
@@ -74,11 +74,12 @@ export default function register(add) {
     const dir = await directory(db);
     const dates = clean.map((r) => r.date).sort();
     const known = new Set((await db.query('bank_txns', [['date', '>=', dates[0]], ['date', '<=', dates[dates.length - 1]]])).map((t) => t.id));
-    const seen = new Set(); const writes = []; const tally = { lines: clean.length, added: 0, duplicates: 0, matched: 0, unmatched: 0, excluded: 0, credits: 0, debits: 0 };
+    const seen = new Set(); const writes = []; const lineIds = []; const tally = { lines: clean.length, added: 0, duplicates: 0, matched: 0, unmatched: 0, excluded: 0, credits: 0, debits: 0 };
     for (const r of clean) {
       const key = await hash([r.date, r.description, r.reference, r.credit, r.debit, r.balance ?? ''].join('|'));
-      if (known.has(key) || seen.has(key)) { tally.duplicates++; continue; }
-      seen.add(key);
+      if (seen.has(key)) { tally.duplicates++; continue; }
+      seen.add(key); lineIds.push(key); // the statement owns every line it shows, even one imported before
+      if (known.has(key)) { tally.duplicates++; continue; }
       tally.credits = round(tally.credits + r.credit); tally.debits = round(tally.debits + r.debit);
       let doc = { ...r, codes: codesIn(r.description, r.reference), importId: id, createdAt: now };
       if (!r.credit) doc = { ...doc, status: 'excluded', reason: 'Money going out of the account' };
@@ -91,12 +92,12 @@ export default function register(add) {
       tally[doc.status === 'matched' ? 'matched' : doc.status === 'excluded' ? 'excluded' : 'unmatched']++;
       writes.push(db.write.create(`bank_txns/${key}`, doc)); tally.added++;
     }
-    if (!tally.added) return { id: null, ...tally }; // every line was already imported: nothing to record
-    const record = { fileUrl: fileUrl(body.fileUrl), fileName: text(body.fileName, 120), bank: text(body.bank, 60), from: dates[0], to: dates[dates.length - 1], ...tally, by: user.name, createdAt: now };
+    // Recorded even when every line was imported before: Finance reconciles against this document.
+    const record = { fileUrl: fileUrl(body.fileUrl), fileName: text(body.fileName, 120), bank: text(body.bank, 60), from: dates[0], to: dates[dates.length - 1], ...tally, lineIds, by: user.name, createdAt: now };
     for (let i = 0; i < writes.length; i += 400) await db.commit(writes.slice(i, i + 400));
     await db.commit([db.write.create(`bank_imports/${id}`, record), db.write.set(...auditEntry(user, 'create', 'bank_imports', id, `Imported statement ${record.fileName || ''}: ${tally.added} new lines (${tally.matched} matched, ${tally.unmatched} to assign, ${tally.excluded} set aside), ${tally.duplicates} duplicates skipped`))]);
-    // Payments residents sent for review are checked against the new statement at once.
-    const recon = await reconcile(db).catch((e) => { console.error('reconcile', e); return null; });
+    // Payments residents sent for review are checked against this statement only (and the chosen dates).
+    const recon = body.reconcile === false ? null : await runAgainst(db, { id, ...record }, { from: body.from || '', to: body.to || '' }).then((r) => r.tally).catch((e) => { console.error('reconcile', e); return null; });
     return { id, ...tally, recon };
   }, { estate: true });
 
@@ -130,7 +131,8 @@ export default function register(add) {
 
   add('POST', '/admin/bank/allocate', async ({ db, body, user }) => {
     const importId = text(body.importId, 40);
-    const list = (await db.query('bank_txns', [['status', '==', 'matched'], ...(importId ? [['importId', '==', importId]] : [])], { limit: 300 }))
+    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 300).map((x) => text(x, 40)) : null;
+    const list = (ids ? (await Promise.all(ids.map((x) => db.get(`bank_txns/${x}`)))).filter((t) => t && t.status === 'matched') : await db.query('bank_txns', [['status', '==', 'matched'], ...(importId ? [['importId', '==', importId]] : [])], { limit: 300 }))
       .filter((t) => !body.highOnly || t.confidence === 'high').sort((a, b) => a.date.localeCompare(b.date));
     let done = 0; let total = 0; const failed = [];
     for (const t of list) { try { await allocate(db, user, t); done++; total = round(total + t.credit); } catch (e) { failed.push(`${t.date} ${money(t.credit)}: ${e.message}`); } }
