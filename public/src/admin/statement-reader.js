@@ -179,6 +179,7 @@ const HEAD = {
   debit: /^(debits?|dr\.?|money\s*out|paid\s*out|withdrawals?|payments?|outflows?|debit\s*amount|amount\s*out)$/i,
   balance: /^(balance|running\s*balance|book\s*balance|ledger\s*balance|closing\s*balance|available\s*balance)$/i,
   description: /^(description|narration|narrative|details|particulars|transaction\s*details|remarks)$/i,
+  date: /^(date|tran\.?\s*date|trans\.?\s*date|transaction\s*date|txn\.?\s*date|posting\s*date|post\s*date|book(ing)?\s*date)$/i,
 };
 const NUMBER = /^\(?-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\)?(?:\s?(?:CR|DR))?$/i;
 
@@ -235,7 +236,11 @@ export function linesFromPdfRows(rows) {
     }
     const line = rest.join(' ').replace(/\s+/g, ' ').trim();
     const dm = DATE_AT_START.exec(line);
-    const date = dm ? parseDate(dm[1]) : '';
+    // A date counts only where the Date column is: a narration may itself start with a date and time
+    // ("02-11-2026 11:30 UJVOG0C02O Pay Bill…"), and that is narration, not a new transaction.
+    const first = words(row)[0];
+    const inDateCol = !cols.date || (first && first.x >= cols.date.l - 20 && first.x <= cols.date.r + 30);
+    const date = dm && inDateCol ? parseDate(dm[1]) : '';
     if (!date) {
       if (/brought forward|balance b\/?f|opening balance/i.test(line) && got.balance != null && !items.some((x) => x.kind === 'anchor')) { opening = got.balance; items.push({ kind: 'skip', page, y }); return; }
       if (BOILER.test(line)) { items.push({ kind: 'skip', page, y }); return; }
