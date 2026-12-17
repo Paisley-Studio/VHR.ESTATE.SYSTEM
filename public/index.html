@@ -35,39 +35,27 @@
   <!-- /seo -->
   <script src="/theme-init.js"></script>
   <style>
-    /* Loading splash: drawn before any stylesheet arrives, so a reload never shows a bare page. */
+    /* Loading splash: drawn before any stylesheet arrives, so a reload never shows a bare page.
+       The words are cut out of the estate's own photos: the football field in VHR, the gate in ESTATE. */
     html.js .prerender { display: none; }
-    .boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 14px; overflow: hidden; background: radial-gradient(120vmax 80vmax at 50% 42%, #06385F 0%, #01233D 45%, #00111F 100%); color: #CFE3EE; font-family: Quicksand, system-ui, -apple-system, 'Segoe UI', sans-serif; }
-    .boot.boot-out { animation: bootOut .38s ease forwards; pointer-events: none; }
-    .boot-word { position: relative; z-index: 1; font-weight: 700; font-size: clamp(2.3rem, 11.5vw, 6.6rem); line-height: 1; letter-spacing: .07em; white-space: nowrap; padding: 0 .1em;
-      background:
-        radial-gradient(circle at 30% 70%, rgba(255, 248, 222, .95) 0 4px, transparent 5px),
-        radial-gradient(circle at 72% 30%, rgba(255, 248, 222, .75) 0 2.5px, transparent 3.5px),
-        radial-gradient(circle at 50% 50%, rgba(255, 248, 222, .55) 0 7px, transparent 8.5px),
-        linear-gradient(100deg, #A87B1E 0%, #F7DE8E 18%, #C9932B 36%, #FFF1B5 54%, #B8862A 72%, #EBC867 88%, #A87B1E 100%);
-      background-size: 84px 110px, 60px 80px, 140px 170px, 640px 100%;
-      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 10px 30px rgba(214, 167, 58, .28));
-      animation: bootRise 3.2s linear infinite, bootIn .5s cubic-bezier(.2, .8, .2, 1) both; }
-    .boot-sub { position: relative; z-index: 1; font-size: clamp(.7rem, 2.6vw, .9rem); font-weight: 600; letter-spacing: .32em; text-transform: uppercase; color: rgba(207, 227, 238, .72); animation: bootIn .6s .08s cubic-bezier(.2, .8, .2, 1) both; }
-    .boot-dots { position: relative; z-index: 1; display: flex; gap: 7px; margin-top: 6px; color: #E5BF5C; }
-    .boot-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; animation: bootDot 1.05s ease-in-out infinite; }
-    .boot-dots i:nth-child(2) { animation-delay: .15s; } .boot-dots i:nth-child(3) { animation-delay: .3s; }
-    .boot-orbs { position: absolute; inset: 0; pointer-events: none; }
-    .boot-orbs i { position: absolute; bottom: -18vmin; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(233, 196, 106, .45);
-      background: radial-gradient(circle at 32% 30%, rgba(255, 244, 210, .35), rgba(233, 196, 106, .08) 45%, transparent 70%); box-shadow: inset 0 0 18px rgba(233, 196, 106, .18);
-      animation: bootFloat var(--d) linear var(--w) infinite; opacity: 0; }
-    .boot-orbs i:nth-child(1) { --x: 8%; --s: 9vmin; --d: 6s; --w: -1s; } .boot-orbs i:nth-child(2) { --x: 20%; --s: 4vmin; --d: 4.6s; --w: -3s; }
-    .boot-orbs i:nth-child(3) { --x: 31%; --s: 14vmin; --d: 7.5s; --w: -5s; } .boot-orbs i:nth-child(4) { --x: 44%; --s: 6vmin; --d: 5.2s; --w: -.5s; }
-    .boot-orbs i:nth-child(5) { --x: 55%; --s: 11vmin; --d: 6.8s; --w: -2.4s; } .boot-orbs i:nth-child(6) { --x: 66%; --s: 3.5vmin; --d: 4.2s; --w: -1.7s; }
-    .boot-orbs i:nth-child(7) { --x: 76%; --s: 16vmin; --d: 8s; --w: -6s; } .boot-orbs i:nth-child(8) { --x: 86%; --s: 5vmin; --d: 5s; --w: -4s; }
-    .boot-orbs i:nth-child(9) { --x: 93%; --s: 8vmin; --d: 6.2s; --w: -2s; }
-    @keyframes bootRise { to { background-position: 0 -110px, 0 -80px, 0 -170px, 640px 0; } }
-    @keyframes bootIn { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-    @keyframes bootOut { to { opacity: 0; transform: scale(1.03); } }
-    @keyframes bootFloat { 0% { transform: translateY(0) scale(.8); opacity: 0; } 12% { opacity: .9; } 80% { opacity: .55; } 100% { transform: translateY(-125vh) scale(1.08); opacity: 0; } }
-    @keyframes bootDot { 0%, 100% { background: transparent; transform: scale(.85); opacity: .55; } 40% { background: currentColor; transform: scale(1.15); opacity: 1; } 70% { background: currentColor; transform: scale(1); opacity: .9; } }
-    @media (prefers-reduced-motion: reduce) { .boot-word, .boot-orbs i, .boot-dots i { animation-duration: 6s !important; } .boot-orbs { display: none; } }
+    .boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vw, 18px); padding: 0 4vw; background: #FFFFFF; font-family: Quicksand, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    :root[data-theme="dark"] .boot { background: #011B2E; }
+    .boot.boot-out { animation: bootOut .35s ease forwards; pointer-events: none; }
+    .boot-word { display: flex; gap: .22em; font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; font-size: clamp(2.3rem, 12.6vw, 9rem); line-height: .9; letter-spacing: -.01em; white-space: nowrap; animation: bootIn .6s cubic-bezier(.2, .8, .2, 1) both; }
+    .boot-word span { background-repeat: no-repeat; background-size: cover; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: bootPan 7s ease-in-out infinite alternate; }
+    .bw-vhr { background-color: #2E8B3E; background-image: url('/assets/img/splash-vhr.webp'); background-position: 50% 50%; }
+    .bw-est { background-color: #2C6FBF; background-image: url('/assets/img/splash-estate.webp'); background-position: 50% 50%; }
+    .boot-sub { font-size: clamp(.68rem, 2.4vw, .9rem); font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #5B7183; animation: bootIn .6s .1s cubic-bezier(.2, .8, .2, 1) both; }
+    :root[data-theme="dark"] .boot-sub { color: #9FB7C6; }
+    .boot-line { position: relative; width: min(220px, 50vw); height: 2px; border-radius: 2px; overflow: hidden; background: rgba(1, 64, 109, .12); margin-top: 4px; }
+    :root[data-theme="dark"] .boot-line { background: rgba(255, 255, 255, .12); }
+    .boot-line::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: #01406D; animation: bootLine 1.2s cubic-bezier(.45, 0, .2, 1) infinite; }
+    :root[data-theme="dark"] .boot-line::after { background: #E5BF5C; }
+    @keyframes bootPan { from { background-position: 40% 50%; } to { background-position: 60% 50%; } }
+    @keyframes bootIn { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes bootOut { to { opacity: 0; } }
+    @keyframes bootLine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { .boot-word span, .boot-line::after { animation: none; } }
   </style>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/icon-32.png">
@@ -121,7 +109,7 @@
 </head>
 <body>
   <div id="app" aria-live="polite">
-    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="boot-word" aria-hidden="true">VHR&nbsp;ESTATE</div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-word" aria-hidden="true"><span class="bw-vhr">VHR</span><span class="bw-est">ESTATE</span></div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-line" aria-hidden="true"></div></div>
     <!-- prerender -->
     <div class="prerender">
       <header><a href="/"><img src="/assets/brand/logo-dark.png" alt="Vigilance Homes Residency, building a better tomorrow" width="320" height="141"></a>
