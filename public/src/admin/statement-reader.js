@@ -1,8 +1,13 @@
 // Reads a bank statement file in the browser into plain lines the server can import:
-//   { date: 'YYYY-MM-DD', description, reference, credit, debit, balance, guess? }
-// CSV and Excel (.xlsx/.xls, via SheetJS) are read by their column headings, whatever the bank calls
-// them. Text PDFs (via PDF.js) are rebuilt line by line; money in vs out is worked out from how the
-// running balance moves (lines it cannot be sure about are flagged `guess` for the team to check).
+//   { date: 'YYYY-MM-DD', description, reference, credit, debit, balance, guess?, off? }
+// The narration is kept exactly as the bank wrote it. Money in is ONLY what stands in the statement's
+// CREDIT (money in / deposits) column; the debit column is money out.
+//   CSV and Excel (.xlsx/.xls, via SheetJS): read by their column headings, whatever the bank calls them.
+//   Text PDFs (via PDF.js): the heading row (Credit, Debit, Balance…) is found on every page and each
+//     figure is put in the column it stands under, by its position on the page. Only when a PDF has
+//     no such headings is money in vs out worked out from how the running balance moves (`guess`).
+// Every file is then proved line by line: previous balance + credit − debit must equal the balance the
+// bank printed. A line that does not add up is flagged `off` for the team to look at before importing.
 // Scanned (image-only) PDFs have no text to read: export CSV or Excel from internet banking instead.
 
 const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DEC: 12 };
@@ -43,7 +48,7 @@ export function parseMoney(v) {
 }
 
 const COL = {
-  date: /^(txn\.?\s*|transaction\s*|trans\.?\s*|posting\s*|post\s*|value\s*|book(ing)?\s*)?date$|^date\b/i,
+  date: /\bdate\b/i,
   description: /description|narration|narrative|details|particulars|remarks|transaction\s*type|memo/i,
   reference: /ref|cheque|chq|transaction\s*(id|no)|receipt|serial/i,
   credit: /credit|money\s*in|paid\s*in|deposits?|^cr\.?$|receipts?|inflow/i,
@@ -58,17 +63,19 @@ export function linesFromTable(table) {
   let head = -1; let map = null;
   for (let i = 0; i < Math.min(rows.length, 40); i++) {
     const cells = rows[i].map((c) => String(c ?? '').trim());
-    const m = {};
+    const m = {}; const dates = [];
     cells.forEach((c, j) => {
       if (!c) return;
+      if (COL.date.test(c) && !/balance/i.test(c)) dates.push(j);
       for (const [k, re] of Object.entries(COL)) if (m[k] == null && re.test(c) && !(k === 'reference' && COL.description.test(c)) && !(k === 'date' && /balance/i.test(c))) { m[k] = j; break; }
     });
-    if (m.date != null && (m.credit != null || m.amount != null)) { head = i; map = m; break; }
+    // The transaction / posting date first, the value date only when that cell is empty.
+    if (m.date != null && (m.credit != null || m.amount != null)) { head = i; map = { ...m, dates: dates.sort((a, b) => Number(/value/i.test(cells[a])) - Number(/value/i.test(cells[b]))) }; break; }
   }
   if (!map) throw new Error('Could not find the column headings (looking for a date column and a credit / money-in or amount column).');
   const out = [];
   for (const r of rows.slice(head + 1)) {
-    const date = parseDate(r[map.date]);
+    const date = map.dates.map((j) => parseDate(r[j])).find(Boolean) || '';
     if (!date) { if (out.length && map.description != null && r[map.description] && !r[map.credit] && !r[map.debit]) out[out.length - 1].description += ` ${String(r[map.description]).trim()}`; continue; }
     let credit = map.credit != null ? parseMoney(r[map.credit]) : null;
     let debit = map.debit != null ? parseMoney(r[map.debit]) : null;
@@ -148,7 +155,7 @@ async function pdfLines(buffer, password) {
     if (e?.name === 'PasswordException') throw new LockedStatement(e.code === 2 || Boolean(password));
     throw e;
   }
-  const lines = [];
+  const all = [];
   for (let p = 1; p <= Math.min(doc.numPages, 60); p++) {
     const page = await doc.getPage(p);
     const { items } = await page.getTextContent();
@@ -157,13 +164,120 @@ async function pdfLines(buffer, password) {
       if (!it.str?.trim()) continue;
       const y = it.transform[5]; const x = it.transform[4];
       let row = rows.find((r) => Math.abs(r.y - y) < 3);
-      if (!row) { row = { y, parts: [] }; rows.push(row); }
-      row.parts.push({ x, s: it.str });
+      if (!row) { row = { y, page: p, parts: [] }; rows.push(row); }
+      row.parts.push({ x, w: it.width || it.str.length * 4.5, s: it.str });
     }
-    rows.sort((a, b) => b.y - a.y).forEach((r) => lines.push(r.parts.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ')));
+    rows.sort((a, b) => b.y - a.y).forEach((r) => { r.parts.sort((a, b) => a.x - b.x); all.push(r); });
   }
-  if (!lines.some((l) => /\d/.test(l))) throw new Error('This PDF has no readable text (it may be a scanned image). Download the statement as Excel or CSV from internet banking instead.');
-  return lines;
+  if (!all.some((r) => r.parts.some((x) => /\d/.test(x.s)))) throw new Error('This PDF has no readable text (it may be a scanned image). Download the statement as Excel or CSV from internet banking instead.');
+  return all;
+}
+
+// ── PDF by columns ──────────────────────────────────────────────────────────────────────────────────
+const HEAD = {
+  credit: /^(credits?|cr\.?|money\s*in|paid\s*in|deposits?|receipts?|inflows?|credit\s*amount|amount\s*in)$/i,
+  debit: /^(debits?|dr\.?|money\s*out|paid\s*out|withdrawals?|payments?|outflows?|debit\s*amount|amount\s*out)$/i,
+  balance: /^(balance|running\s*balance|book\s*balance|ledger\s*balance|closing\s*balance|available\s*balance)$/i,
+  description: /^(description|narration|narrative|details|particulars|transaction\s*details|remarks)$/i,
+};
+const NUMBER = /^\(?-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\)?(?:\s?(?:CR|DR))?$/i;
+
+/** Splits a text run into words with their own x position (PDF.js often joins several cells in one run). */
+function words(row) {
+  const out = [];
+  for (const p of row.parts) {
+    const per = p.w / Math.max(1, p.s.length);
+    for (const m of p.s.matchAll(/\S+/g)) out.push({ s: m[0], x: p.x + m.index * per, w: m[0].length * per });
+  }
+  return out;
+}
+
+/** A heading row: names the credit column and the debit or balance column. Returns { key: centre x }. */
+function headingOf(row) {
+  const ws = words(row); const cols = {};
+  for (let i = 0; i < ws.length; i++) {
+    for (const n of [3, 2, 1]) { // "Money In", "Credit Amount", "Credit"
+      if (i + n > ws.length) continue;
+      const txt = ws.slice(i, i + n).map((w) => w.s).join(' ').replace(/[():]/g, '').replace(/\s*\(?kes\)?$/i, '').trim();
+      const key = Object.keys(HEAD).find((k) => HEAD[k].test(txt));
+      if (key && cols[key] == null) { const a = ws[i]; const b = ws[i + n - 1]; cols[key] = { l: a.x, r: b.x + b.w }; break; }
+    }
+  }
+  return cols.credit && (cols.debit || cols.balance) && !ws.some((w) => /\d[.,]\d/.test(w.s)) ? cols : null;
+}
+
+/** PDF rows → statement lines, each figure read from the column it stands under. Null when the PDF has no headings. */
+export function linesFromPdfRows(rows) {
+  let cols = null; const out = []; let found = false; let opening = null;
+  for (const row of rows) {
+    const h = headingOf(row);
+    if (h) { cols = h; found = true; continue; }
+    const text = row.parts.map((p) => p.s).join(' ').replace(/\s+/g, ' ').trim();
+    if (!cols || !text) continue;
+    const money = ['credit', 'debit', 'balance'].filter((k) => cols[k]);
+    const got = {}; const rest = [];
+    for (const w of words(row)) {
+      if (NUMBER.test(w.s)) {
+        // Right edges line up under a money heading; the nearest heading (by its right edge) owns the figure.
+        const r = w.x + w.w;
+        const best = money.map((k) => [k, Math.min(Math.abs(r - cols[k].r), Math.abs((w.x + r) / 2 - (cols[k].l + cols[k].r) / 2))]).sort((a, b) => a[1] - b[1])[0];
+        const desc = cols.description ? Math.abs((w.x + r) / 2 - (cols.description.l + cols.description.r) / 2) : Infinity;
+        if (best && best[1] < (/[.,]/.test(w.s) ? 70 : 24) && best[1] < desc && got[best[0]] == null) { got[best[0]] = parseMoney(w.s); continue; }
+      }
+      rest.push(w.s);
+    }
+    const line = rest.join(' ').replace(/\s+/g, ' ').trim();
+    const dm = DATE_AT_START.exec(line);
+    const date = dm ? parseDate(dm[1]) : '';
+    if (!date) {
+      const last = out[out.length - 1];
+      if (!last || /^(page\b|statement|opening|closing|balance|total)/i.test(line)) continue;
+      // The second line of a narration, or figures printed on the line under the date.
+      if (line) last.description = `${last.description} ${line}`.trim();
+      if (!last.credit && !last.debit && (got.credit || got.debit)) { last.credit = Math.abs(got.credit || 0); last.debit = Math.abs(got.debit || 0); }
+      if (last.balance == null && got.balance != null) last.balance = got.balance;
+      continue;
+    }
+    let desc = line.slice(dm[0].length).replace(/^\s*(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-\s]?[A-Za-z]{3,9}[-\s,]*\d{2,4})\s+/, '').trim(); // value date
+    if (/^(opening|balance b\/?f|brought forward|balance brought)/i.test(desc) && got.balance != null && !out.length) { opening = got.balance; continue; }
+    if (/^(opening|closing|balance b\/?f|balance c\/?f|brought forward|carried forward|balance brought)/i.test(desc)) continue;
+    const credit = Math.abs(got.credit || 0); const debit = Math.abs(got.debit || 0);
+    if (!credit && !debit && got.balance == null) continue;
+    out.push({ date, description: desc, reference: '', credit, debit, balance: got.balance ?? null });
+  }
+  if (!found) return null;
+  if (opening != null && out[0] && out[0].balance != null && Math.abs(opening + out[0].credit - out[0].debit - out[0].balance) >= 0.015) out[0].off = true;
+  return out.filter((l) => l.credit || l.debit).map((l) => ({ ...l, reference: (/\b((?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{8,14})\b/.exec(l.description) || [])[1] || '' }));
+}
+
+/** Proves every line against the bank's running balance: previous balance + credit − debit = balance.
+ *  Works whichever way the statement is sorted. Lines that do not add up get `off: true`. */
+export function proveBalances(lines) {
+  const idx = lines.map((l, i) => i).filter((i) => lines[i].balance != null && Number.isFinite(lines[i].balance));
+  if (idx.length < 2) return { checked: 0, off: 0 };
+  const near = (a, b) => Math.abs(a - b) < 0.015;
+  let up = 0; let down = 0;
+  for (let k = 1; k < idx.length; k++) {
+    const a = lines[idx[k - 1]]; const b = lines[idx[k]];
+    if (near(a.balance + b.credit - b.debit, b.balance)) up++;
+    if (near(b.balance + a.credit - a.debit, a.balance)) down++;
+  }
+  const asc = up >= down; let off = 0; let checked = 0;
+  for (let k = 1; k < idx.length; k++) {
+    const a = lines[idx[k - 1]]; const b = lines[idx[k]];
+    const ok = asc ? near(a.balance + b.credit - b.debit, b.balance) : near(b.balance + a.credit - a.debit, a.balance);
+    const which = asc ? b : a;
+    checked++;
+    if (!ok) { which.off = true; off++; }
+  }
+  return { checked, off };
+}
+
+/** Payment codes in a narration (the same rule the server uses): 8–14 letters and digits, mixed. */
+export function codesOf(...parts) {
+  const s = parts.join(' ').toUpperCase(); const found = new Set();
+  for (const m of s.matchAll(/\b[A-Z0-9]{8,14}\b/g)) { const w = m[0]; if (/[A-Z]/.test(w) && /\d/.test(w) && !/^VHR/.test(w) && !/^(254|07|01)\d+$/.test(w)) found.add(w); }
+  return [...found];
 }
 
 /** True for an Office file saved with "Encrypt with password" (an OLE container, not a zip). */
@@ -174,7 +288,7 @@ const encryptedOffice = (bytes) => bytes[0] === 0xD0 && bytes[1] === 0xCF && byt
  *  the right `password` is given. */
 export async function readStatement(file, { password = '' } = {}) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  if (ext === 'csv' || ext === 'txt') return { kind: 'CSV', lines: linesFromTable(parseCsv(await file.text())) };
+  if (ext === 'csv' || ext === 'txt') return proved({ kind: 'CSV', lines: linesFromTable(parseCsv(await file.text())) });
   if (ext === 'xlsx' || ext === 'xls') {
     const XLSX = await import('/vendor/sheetjs/xlsx.mjs');
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -187,13 +301,24 @@ export async function readStatement(file, { password = '' } = {}) {
       try { const lines = linesFromTable(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' })); if (!best || lines.length > best.length) best = lines; } catch (e) { err = e; }
     }
     if (!best) throw err || new Error('No statement lines found in the workbook.');
-    return { kind: 'Excel', lines: best };
+    return proved({ kind: 'Excel', lines: best });
   }
   if (ext === 'pdf') {
-    const lines = linesFromText(await pdfLines(await file.arrayBuffer(), password));
-    return { kind: 'PDF', lines, note: lines.some((l) => l.guess) ? 'Some lines from the PDF could not be told apart as money in or out: check the ones marked "check".' : '' };
+    const rows = await pdfLines(await file.arrayBuffer(), password);
+    const byCols = linesFromPdfRows(rows);
+    if (byCols && byCols.length) return proved({ kind: 'PDF', lines: byCols });
+    const lines = linesFromText(rows.map((r) => r.parts.map((x) => x.s).join(' ')));
+    return proved({ kind: 'PDF', lines, note: lines.some((l) => l.guess) ? 'This PDF has no Credit / Debit headings, so some lines could not be told apart as money in or out: check the ones marked "check".' : '' });
   }
   throw new Error('Upload the statement as CSV, Excel (.xlsx / .xls) or PDF.');
+}
+
+/** Adds the running-balance proof to a read statement. */
+function proved(read) {
+  const proof = proveBalances(read.lines);
+  read.proof = proof;
+  if (proof.off) read.note = [read.note, `${proof.off} line${proof.off > 1 ? 's do' : ' does'} not add up with the bank's running balance (marked "check"): compare ${proof.off > 1 ? 'them' : 'it'} with the statement before importing.`].filter(Boolean).join(' ');
+  return read;
 }
 
 export const fileTypeFor = (name) => ({ csv: 'text/csv', txt: 'text/plain', pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel' })[(name.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';

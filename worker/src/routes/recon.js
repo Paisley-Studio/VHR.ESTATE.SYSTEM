@@ -91,7 +91,7 @@ export async function reconcile(db, { payments = null, lines = null } = {}) {
     tally[recon.state]++;
     writes.push(db.write.merge(`payments/${p.id}`, { recon: { ...recon, checkedAt: now } }));
     if (line && ['match', 'amount'].includes(recon.state) && line.claimedBy !== p.id && line.status !== 'allocated') {
-      writes.push(db.write.merge(`bank_txns/${line.id}`, { claimedBy: p.id, prevStatus: line.status === 'claimed' ? (line.prevStatus || 'unmatched') : line.status, status: 'claimed', household: p.household, avenue: p.avenue, house: p.house, payerName: p.payerName, reason: `Claimed by ${p.payerName} (${p.ref})`, updatedAt: now }));
+      writes.push(db.write.merge(`bank_txns/${line.id}`, claimOf(line, p, now)));
       line.claimedBy = p.id;
     }
   }
@@ -99,11 +99,18 @@ export async function reconcile(db, { payments = null, lines = null } = {}) {
   return tally;
 }
 
+/** Links a statement line to the resident who posted its code. The bank's own words (narration,
+ *  amount, date) are never changed: only who claimed it is added. */
+function claimOf(line, p, now) {
+  return { claimedBy: p.id, claimName: p.payerName || '', prevStatus: 'unmatched', status: 'claimed', household: p.household, avenue: p.avenue || '', house: p.house || '', matchBy: 'claim', confidence: '', reason: `Claimed by ${p.payerName} (${p.ref})`, updatedAt: now };
+}
+
 // ── Reconciling against one statement ──────────────────────────────────────────────────────────────
 const WORD_SKIP = new Set(['MPESA', 'PAYMENT', 'FROM', 'DEPOSIT', 'TRANSFER', 'LEVY', 'ESTATE', 'VIGILANCE', 'HOMES', 'BANK', 'ACCOUNT', 'PAYBILL', 'FUNDS']);
 const nameWords = (n) => String(n || '').toUpperCase().split(/[^A-Z]+/).filter((w) => w.length >= 3 && !WORD_SKIP.has(w));
 const lineText = (l) => ` ${`${l.description || ''} ${l.reference || ''}`.toUpperCase().replace(/[^A-Z0-9]+/g, ' ')} `;
-const serialIn = (l) => { const m = /VHR\s?(\d{2})\s?(\d{2}[A-Z]{1,3}\d?)\b/.exec(lineText(l)); return m ? `VHR-${m[1]}-${m[2]}` : (l.serial || ''); };
+const serialIn = (l) => { const m = /VHR\s?(\d{2})\s?(\d{2}[A-Z]{1,3}\d?)\b/.exec(lineText(l)); return m ? `VHR-${m[1]}-${m[2]}` : ''; };
+const squash = (l) => `${l.description || ''} ${l.reference || ''}`.toUpperCase().replace(/[^A-Z0-9]+/g, '');
 const dayOf = (v) => { if (!v) return ''; if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const d = new Date(v); return Number.isNaN(+d) ? '' : localDay(d); };
 const daysApart = (a, b) => Math.round(Math.abs(new Date(`${a}T00:00:00Z`) - new Date(`${b}T00:00:00Z`)) / 86_400_000);
 
@@ -115,27 +122,23 @@ export function checksFor(p, line, { usedBy = null } = {}) {
   checks.push(Math.abs(diff) <= TOLERANCE
     ? { key: 'amount', ok: true, label: 'Amount', detail: `${money(line.credit)} on the statement, the same as the resident entered.` }
     : { key: 'amount', ok: false, label: 'Amount', detail: `The statement shows ${money(line.credit)}; the resident entered ${money(p.amount)} (${diff > 0 ? 'bank has' : 'bank is short by'} ${money(Math.abs(diff))}${diff > 0 ? ' more' : ''}).` });
+  // For information only (they never decide the result): the name and serial in the bank's words, and the dates.
   const T = lineText(line); const want = nameWords(p.payerName); const hits = want.filter((w) => T.includes(` ${w} `));
-  if (hits.length) checks.push({ key: 'name', ok: true, label: 'Sender name', detail: `The bank line names ${hits.join(' ')}, matching ${p.payerName}.` });
-  else if (line.payerName) checks.push({ key: 'name', ok: false, warn: true, label: 'Sender name', detail: `The bank line was sent by "${line.payerName}", not ${p.payerName}. It may be a family member or tenant paying: confirm before approving.` });
-  else checks.push({ key: 'name', ok: true, info: true, label: 'Sender name', detail: 'The statement does not show a sender name for this line.' });
+  checks.push({ key: 'name', ok: true, info: true, label: 'Name', detail: hits.length ? `The bank narration mentions ${hits.join(' ')}.` : `The bank narration does not mention ${p.payerName} (someone else may have paid for them).` });
   const sl = serialIn(line);
-  if (sl && p.serial && sl !== p.serial) checks.push({ key: 'serial', ok: false, label: 'Serial number', detail: `The payment was pushed with serial ${sl}, but ${p.payerName}'s serial is ${p.serial}. It may belong to another household.` });
-  else if (sl && sl === p.serial) checks.push({ key: 'serial', ok: true, label: 'Serial number', detail: `Pushed with ${p.payerName}'s own serial ${sl}.` });
-  else checks.push({ key: 'serial', ok: true, info: true, label: 'Serial number', detail: 'No serial number in the bank narration.' });
+  if (sl) checks.push({ key: 'serial', ok: true, info: true, label: 'Serial', detail: sl === p.serial ? `The narration carries ${p.payerName}'s serial ${sl}.` : `The narration carries serial ${sl}${p.serial ? `; ${p.payerName}'s is ${p.serial}` : ''}.` });
   const paid = dayOf(p.paidOn) || dayOf(p.submittedAt || p.createdAt);
-  if (paid && line.date) { const n = daysApart(paid, line.date); checks.push(n > 7 ? { key: 'date', ok: false, warn: true, label: 'Date', detail: `The resident said ${paid}; the bank received it on ${line.date} (${n} days apart).` } : { key: 'date', ok: true, label: 'Date', detail: `Received on ${line.date}${n ? `, ${n} day${n > 1 ? 's' : ''} from the date the resident gave` : ', the day the resident gave'}.` }); }
+  if (paid && line.date) { const n = daysApart(paid, line.date); checks.push({ key: 'date', ok: true, info: true, label: 'Date', detail: n ? `The resident said ${paid}; the bank received it on ${line.date}.` : `Received on ${line.date}, the day the resident gave.` }); }
   if (usedBy) checks.push({ key: 'dup', ok: false, label: 'Used once', detail: usedBy });
   else checks.push({ key: 'dup', ok: true, label: 'Used once', detail: 'No other payment or receipt uses this code or line.' });
   return checks;
 }
 
-/** The overall verdict from the checks: match · amount · payer · duplicate. */
+/** The overall verdict: the payment code and the amount decide (match · amount · duplicate). */
 const verdict = (checks) => {
   const bad = (k) => checks.some((c) => c.key === k && !c.ok);
   if (bad('dup')) return 'duplicate';
   if (bad('amount')) return 'amount';
-  if (bad('serial') || bad('name')) return 'payer';
   return 'match';
 };
 
@@ -152,14 +155,20 @@ async function importLines(db, imp, from, to) {
 export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
   const { lo, hi, lines } = await importLines(db, imp, from, to);
   const credits = lines.filter((l) => l.credit > 0 && l.status !== 'excluded');
+  const now0 = new Date(); const heal = [];
+  // Older imports guessed a household from the narration. Nothing is linked until a resident posts the code.
+  for (const l of credits) if (l.status === 'matched' && l.matchBy !== 'manual') { Object.assign(l, { status: 'unmatched', household: '', avenue: '', house: '', matchBy: '', confidence: '' }); heal.push(db.write.merge(`bank_txns/${l.id}`, { status: 'unmatched', household: '', avenue: '', house: '', matchBy: '', confidence: '', payerName: '', reason: 'Waiting for a resident to post this code', updatedAt: now0 })); }
+  for (let i = 0; i < heal.length; i += 400) await db.commit(heal.slice(i, i + 400));
   const byCode = new Map();
   for (const l of credits) for (const c of l.codes || []) if (!byCode.has(c)) byCode.set(c, l);
+  // A code glued to other text in the narration (e.g. FT26UKPM63KK8E) is still found.
+  const lineFor = (ref) => byCode.get(ref) || (ref.length >= 8 ? credits.find((l) => squash(l).includes(ref)) : null) || null;
   const pend = (await db.query('payments', [['status', '==', 'pending']], { limit: 1500 })).filter((p) => p.ref)
     .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
   const seen = new Map(); const now = new Date(); const writes = []; const results = []; let outside = 0;
   const label = `${imp.fileName || 'the statement'} (${lo} to ${hi})`;
   for (const p of pend) {
-    const line = byCode.get(p.ref);
+    const line = lineFor(p.ref);
     const paid = dayOf(p.paidOn) || dayOf(p.submittedAt || p.createdAt);
     if (!line) {
       // Only payments dated inside the window are expected on this statement.
@@ -177,10 +186,10 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
     const checks = checksFor(p, line, { usedBy });
     const state = verdict(checks);
     const failed = checks.filter((c) => !c.ok);
-    const recon = { state, importId: imp.id, line: line.id, bankAmount: line.credit, bankDate: line.date, bankText: String(line.description || '').slice(0, 200), bankName: line.payerName || '', checks, note: failed.length ? failed.map((c) => c.detail).join(' ') : `Checks out against ${label}.`, checkedAt: now };
+    const recon = { state, importId: imp.id, line: line.id, bankAmount: line.credit, bankDate: line.date, bankText: String(line.description || '').slice(0, 300), bankRef: line.reference || '', checks, note: failed.length ? failed.map((c) => c.detail).join(' ') : `Checks out against ${label}.`, checkedAt: now };
     writes.push(db.write.merge(`payments/${p.id}`, { recon }));
     if (state !== 'duplicate' && line.claimedBy !== p.id && line.status !== 'allocated') {
-      writes.push(db.write.merge(`bank_txns/${line.id}`, { claimedBy: p.id, prevStatus: line.status === 'claimed' ? (line.prevStatus || 'unmatched') : line.status, status: 'claimed', household: p.household, avenue: p.avenue, house: p.house, payerName: line.payerName || p.payerName, reason: `Claimed by ${p.payerName} (${p.ref})`, updatedAt: now }));
+      writes.push(db.write.merge(`bank_txns/${line.id}`, claimOf(line, p, now)));
       line.claimedBy = p.id; line.status = 'claimed';
     }
     results.push({ ...p, recon });
@@ -188,9 +197,9 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
   for (let i = 0; i < writes.length; i += 400) await db.commit(writes.slice(i, i + 400));
   const unclaimed = credits.filter((l) => ['matched', 'unmatched'].includes(l.status));
   const receipted = credits.filter((l) => l.status === 'allocated');
-  const tally = { checked: results.length, match: 0, amount: 0, payer: 0, duplicate: 0, missing: 0, outside, lines: lines.length, credits: credits.length, moneyIn: round(credits.reduce((s, l) => s + l.credit, 0)), unclaimed: unclaimed.length, receipted: receipted.length };
+  const tally = { checked: results.length, match: 0, amount: 0, duplicate: 0, missing: 0, outside, lines: lines.length, credits: credits.length, moneyIn: round(credits.reduce((s, l) => s + l.credit, 0)), unclaimed: unclaimed.length, receipted: receipted.length };
   for (const r of results) tally[r.recon.state]++;
-  return { window: { from: lo, to: hi }, tally, results, unclaimed: unclaimed.map((l) => ({ id: l.id, date: l.date, description: l.description, reference: l.reference || '', credit: l.credit, codes: l.codes || [], payerName: l.payerName || '', household: l.household || '', house: l.house || '', avenue: l.avenue || '', matchBy: l.matchBy || '', reason: l.reason || '' })) };
+  return { window: { from: lo, to: hi }, tally, results, unclaimed: unclaimed.map((l) => ({ id: l.id, date: l.date, description: l.description, reference: l.reference || '', credit: l.credit, codes: l.codes || [] })) };
 }
 
 /** Releases a statement line a payment had claimed (the payment was rejected or its code changed). */
@@ -198,7 +207,7 @@ export async function release(db, p) {
   const id = p?.recon?.line;
   if (!id) return;
   const l = await db.get(`bank_txns/${id}`);
-  if (l && l.claimedBy === p.id && l.status === 'claimed') await db.commit([db.write.merge(`bank_txns/${id}`, { status: l.prevStatus || 'unmatched', claimedBy: null, reason: 'Released: the payment that claimed it was not approved', updatedAt: new Date() })]);
+  if (l && l.claimedBy === p.id && l.status === 'claimed') await db.commit([db.write.merge(`bank_txns/${id}`, { status: 'unmatched', claimedBy: null, claimName: '', household: '', avenue: '', house: '', matchBy: '', reason: 'Waiting for a resident to post this code', updatedAt: new Date() })]);
 }
 
 async function approveOne(ctx, p, amount) {
@@ -295,7 +304,7 @@ export default function register(add) {
     const t = out.tally;
     await db.commit([
       db.write.merge(`bank_imports/${imp.id}`, { lastRun: { from: out.window.from, to: out.window.to, at: new Date(), by: user.name, ...t } }),
-      db.write.set(...auditEntry(user, 'update', 'bank_imports', imp.id, `Reconciled against ${imp.fileName || 'statement'} (${out.window.from} to ${out.window.to}): ${t.match} check out, ${t.amount} amount differs, ${t.payer} payer to confirm, ${t.duplicate} duplicate, ${t.missing} not on it, ${t.unclaimed} bank lines nobody claimed`)),
+      db.write.set(...auditEntry(user, 'update', 'bank_imports', imp.id, `Reconciled against ${imp.fileName || 'statement'} (${out.window.from} to ${out.window.to}): ${t.match} check out, ${t.amount} amount differs, ${t.duplicate} duplicate, ${t.missing} not on it, ${t.unclaimed} bank lines nobody claimed`)),
     ]);
     return { import: { id: imp.id, fileName: imp.fileName || '', bank: imp.bank || '', from: imp.from, to: imp.to }, ...out };
   }, { estate: true });

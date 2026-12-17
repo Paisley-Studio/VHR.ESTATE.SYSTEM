@@ -2,7 +2,6 @@
 
 :root { --gold: #FF7A0F; --gold-soft: #FFA552; --gold-ink: #6B4F1D; }
 .site { --gold: #FF7A0F; --gold-soft: #FFA552; }
-.boot-mark { background-image: url('/assets/brand/mark.png'); border-radius: 16px; }
 
 /* Header: seven links need a little more room before the drawer takes over */
 @media (max-width: 1180px) { .site-nav a { padding: 8px 9px; font-size: .83rem; } }

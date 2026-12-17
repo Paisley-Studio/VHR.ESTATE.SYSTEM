@@ -25,10 +25,10 @@ const SECTIONS = [
 ];
 
 // The decision the system makes for every payment, as a diagram (SVG, follows the theme colours).
-const decision = html`<figure class="fg-figure"><svg viewBox="0 0 860 470" role="img" aria-labelledby="fg-dt-t" class="fg-svg">
+const decision = html`<figure class="fg-figure"><svg viewBox="0 0 860 380" role="img" aria-labelledby="fg-dt-t" class="fg-svg">
   <title id="fg-dt-t">How each payment is judged against the chosen statement</title>
   <defs><marker id="fg-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fg-ah"/></marker></defs>
-  <g class="fg-box start"><rect x="20" y="20" width="230" height="56" rx="12"/><text x="135" y="44">Payment sent for review</text><text x="135" y="62" class="sm">code · amount · date · serial</text></g>
+  <g class="fg-box start"><rect x="20" y="20" width="230" height="56" rx="12"/><text x="135" y="44">Payment sent for review</text><text x="135" y="62" class="sm">the code and amount they posted</text></g>
   <path d="M250 48H300" class="fg-line" marker-end="url(#fg-ah)"/>
   <g class="fg-box q"><rect x="300" y="20" width="250" height="56" rx="12"/><text x="425" y="44">Is the code on this statement,</text><text x="425" y="62">within the chosen dates?</text></g>
   <path d="M550 48H600" class="fg-line" marker-end="url(#fg-ah)"/><text x="575" y="40" class="lbl">no</text>
@@ -42,14 +42,10 @@ const decision = html`<figure class="fg-figure"><svg viewBox="0 0 860 470" role=
   <path d="M550 248H600" class="fg-line" marker-end="url(#fg-ah)"/><text x="575" y="240" class="lbl">no</text>
   <g class="fg-box warn"><rect x="600" y="220" width="240" height="56" rx="12"/><text x="720" y="244">Amount differs</text><text x="720" y="262" class="sm">approve bank amount · correct · send back</text></g>
   <path d="M425 276V320" class="fg-line" marker-end="url(#fg-ah)"/><text x="440" y="302" class="lbl">yes</text>
-  <g class="fg-box q"><rect x="300" y="320" width="250" height="56" rx="12"/><text x="425" y="344">Do the sender's name and the</text><text x="425" y="362">serial used belong to the resident?</text></g>
-  <path d="M550 348H600" class="fg-line" marker-end="url(#fg-ah)"/><text x="575" y="340" class="lbl">no</text>
-  <g class="fg-box warn"><rect x="600" y="320" width="240" height="56" rx="12"/><text x="720" y="344">Confirm who paid</text><text x="720" y="362" class="sm">family/tenant? approve · else send back</text></g>
-  <path d="M425 376V408" class="fg-line" marker-end="url(#fg-ah)"/><text x="440" y="396" class="lbl">yes</text>
-  <g class="fg-box ok"><rect x="300" y="408" width="250" height="50" rx="12"/><text x="425" y="438">Checks out: approve</text></g>
-  <g class="fg-box mute"><rect x="20" y="320" width="230" height="56" rx="12"/><text x="135" y="344">Dated outside the dates?</text><text x="135" y="362" class="sm">not judged: waits for its statement</text></g>
-  <path d="M300 48H275Q262 48 262 61V335Q262 348 250 348" class="fg-line dash" marker-end="url(#fg-ah)"/>
-</svg><figcaption>Every payment waiting for review goes down this ladder. It stops at the first problem found, but every check is still shown on the card.</figcaption></figure>`;
+  <g class="fg-box ok"><rect x="300" y="320" width="250" height="50" rx="12"/><text x="425" y="342">Agrees: approve</text><text x="425" y="360" class="sm">house &amp; name from the resident who posted</text></g>
+  <g class="fg-box mute"><rect x="20" y="220" width="230" height="56" rx="12"/><text x="135" y="244">Dated outside the dates?</text><text x="135" y="262" class="sm">not judged: waits for its statement</text></g>
+  <path d="M300 48H275Q262 48 262 61V235Q262 248 250 248" class="fg-line dash" marker-end="url(#fg-ah)"/>
+</svg><figcaption>Every payment waiting for review goes down this ladder. Only the payment code and the statement's credit amount decide. The name and dates are noted on the card for information.</figcaption></figure>`;
 
 // The life of a payment: its states and who moves it.
 const lifecycle = html`<figure class="fg-figure"><svg viewBox="0 0 860 250" role="img" aria-labelledby="fg-lc-t" class="fg-svg">
@@ -79,7 +75,7 @@ export default function financeGuide({ el, route }) {
 
         <section id="fg-big" class="card fg-sec"><h2>${icon('map')}The big picture</h2>
           <p>Every shilling follows the same road. The estate bills each household, the resident pays into the estate account and tells the system the payment code, Finance checks that code against the bank statement, and only then is it receipted and counted.</p>
-          ${flow([['receipt', 'Levy billed', 'Monthly bills per household (Billing & levies)'], ['smartphone', 'Resident pays', 'M-Pesa or bank, into the estate account'], ['send', 'Sends the code', 'Pay → levy, amount, code, screenshot'], ['file-spreadsheet', 'Statement uploaded', 'Finance uploads the bank statement'], ['scan-line', 'Reconciled', 'Code, amount, name, serial checked'], ['badge-check', 'Approved', 'Receipt, bills cleared, resident told'], ['file-down', 'Reported', 'Remittance report, PDF or Excel']])}
+          ${flow([['receipt', 'Levy billed', 'Monthly bills per household (Billing & levies)'], ['smartphone', 'Resident pays', 'M-Pesa or bank, into the estate account'], ['send', 'Sends the code', 'Pay → levy, amount, code, screenshot'], ['file-spreadsheet', 'Statement uploaded', 'Finance uploads the bank statement'], ['scan-line', 'Reconciled', 'Code and credit amount checked'], ['badge-check', 'Approved', 'Receipt, bills cleared, resident told'], ['file-down', 'Reported', 'Remittance report, PDF or Excel']])}
           ${note('shield-check', 'Nothing is counted as paid until Finance approves it. The bank statement is the proof; what a resident types is only a claim until it is matched.', 'ok')}
         </section>
 
@@ -87,50 +83,46 @@ export default function financeGuide({ el, route }) {
           <p>There are four doors. All of them end in the same ledger and the same kind of receipt.</p>
           ${table(['Door', 'What happens', 'Where you handle it'], [
             ['Resident sends a code', 'The resident pays, then taps Pay in their portal and sends the levy, amount, payment code and screenshots. It waits as "under review".', link('reconcile', 'Review & reconcile')],
-            ['Money on the statement with no code sent', 'A credit on the uploaded statement that no resident claimed. The system guesses the household from the serial, phone or name in the narration.', link('bank', 'Bank statements')],
+            ['Money on the statement with no code sent', 'A credit on the uploaded statement that no resident has posted a code for yet. It is NOT tied to any house: it waits for the resident to post the code (or the team assigns it by hand).', link('bank', 'Bank statements')],
             ['Cash or other payment at the office', 'The office records it directly against the household.', link('payments', 'Payments & receipts')],
             ['M-Pesa integration (only if switched on)', 'Paybill / prompt payments confirmed by Safaricom are receipted automatically.', 'Estate settings'],
           ])}
-          ${note('key-round', 'Residents use their serial number (e.g. VHR-03-47JM) as the payment reference. That serial is how the system later recognises whose money it is.')}
+          ${note('key-round', 'Whose money it is comes from the resident who posts the payment code, never from guessing at the names in the bank narration.')}
         </section>
 
         <section id="fg-read" class="card fg-sec"><h2>${icon('file-spreadsheet')}Reading a bank statement</h2>
-          <p>The statement is read in your browser (CSV, Excel or PDF; a password-protected PDF is unlocked with the password you type, which is never saved). Every line becomes date, narration, money in and money out. Then the server:</p>
-          ${flow([['file-text', 'Saves the file', 'The original stays attached to the upload'], ['fingerprint', 'Saves each line once', 'A re-upload never duplicates a line'], ['ban', 'Sets aside', 'Money out, bank charges, interest, reversals'], ['file-search', 'Scrapes the codes', 'Every payment code in each narration'], ['user-search', 'Finds the sender', 'Serial → phone → name in the narration']])}
+          <p>The statement is read in your browser (CSV, Excel or PDF; a password-protected PDF is unlocked with the password you type, which is never saved). Every line becomes date, narration (word for word as the bank printed it), the <b>Credit</b> column as money in and the Debit column as money out. In a PDF each figure is read from the column it stands under. Every line is then proved against the bank's running balance (previous balance + credit − debit = balance); a line that does not add up is marked "check" before you import. Then the server:</p>
+          ${flow([['file-text', 'Saves the file', 'The original stays attached to the upload'], ['fingerprint', 'Saves each line once', 'A re-upload never duplicates a line'], ['ban', 'Sets aside', 'Money out, bank charges, interest, reversals'], ['file-search', 'Scrapes the codes', 'Every payment code in each narration'], ['hourglass', 'Waits', 'No house is linked until a resident posts the code']])}
           ${table(['Scraped from a line', 'How', 'Used for'], [
             ['Payment code', 'Any 8–14 character mix of letters and digits (M-Pesa codes, bank references)', 'Matching the code the resident sent'],
-            ['Amount', 'The money-in column', 'Checking the amount the resident typed'],
-            ['Serial number', 'Anything like VHR-03-47JM (with or without dashes)', 'Knowing which household pushed the money'],
-            ['Phone number', '07…, 01… or 254… numbers', 'Recognising a resident when there is no serial'],
-            ['Sender name', 'The name words in the narration', 'Confirming the payer is the resident (or noticing it is someone else)'],
+            ['Amount', 'The Credit (money in) column only', 'Checking the amount the resident posted'],
+            ['Narration', 'Kept exactly as printed', 'Shown on every card so you can read it yourself'],
           ])}
           ${note('copy', 'Upload overlapping statements freely. A line saved before is not saved again, but it still belongs to the new statement too, so reconciling against the new document sees every line printed on it.')}
         </section>
 
         <section id="fg-recon" class="card fg-sec"><h2>${icon('scan-line')}Reconciling against a statement</h2>
           <p>On ${link('reconcile', 'Review & reconcile')} you <b>choose the statement</b> to reconcile against. Only that document is used: nothing from other statements is mixed in. You may also choose the dates to check, for example a statement that runs from last November can be checked only from 1 June. Both dates are optional.</p>
-          ${flow([['file-text', 'Choose the statement', 'From every statement uploaded'], ['calendar-days', 'Dates (optional)', 'Check from … up to …'], ['scan-line', 'Press Reconcile', 'Every waiting payment is checked'], ['rows-3', 'Read the results', 'Checks out · Problems · Not on it · Unclaimed']])}
+          ${flow([['file-text', 'Choose the statement', 'From every statement uploaded'], ['calendar-days', 'Dates (optional)', 'Check from … up to …'], ['scan-line', 'Press Reconcile', 'Every waiting payment is checked'], ['rows-3', 'Read the results', 'One row per resident · Unclaimed money']])}
           ${decision}
+          <p>The results are listed <b>per resident</b>. Open a resident (say Tony) to see every payment he posted, each against the statement. Approve, correct, send back or reject; once all his payments are handled he leaves the list (he comes back only when he posts again) and the approved payments appear on his dashboard with the receipt.</p>
           ${note('calendar-days', 'A payment the resident dated outside the chosen dates is not judged against this statement at all: it simply waits for the statement that covers it. Only payments dated inside the dates and missing from the document are listed as "Not on this statement".', 'warn')}
         </section>
 
         <section id="fg-checks" class="card fg-sec"><h2>${icon('list-checks')}The checks, one by one</h2>
           <p>Each payment card shows every check with a tick, a warning or a cross, and a sentence saying exactly what was compared.</p>
           ${table(['Check', 'Compares', 'Passes when', 'If it fails'], [
-            ['Payment code', 'The code the resident sent with the codes scraped from the statement', 'The code is printed on a money-in line', '"Not on this statement": typo, wrong account, or paid after the statement ends'],
-            ['Amount', 'What the resident typed with the money-in on that line', 'They agree within KES 1', '"Amount differs": the card shows both and the difference'],
-            ['Sender name', 'The resident\'s names with the name on the bank line', 'Any of the resident\'s names appears', '"Confirm who paid": a spouse, tenant or relative may have paid'],
-            ['Serial number', 'The serial pushed with the payment with the resident\'s own serial', 'Same serial, or no serial on the line', '"Confirm who paid": the money may be another household\'s'],
-            ['Date', 'The day the resident said they paid with the bank date', 'Within 7 days', 'A warning only; it does not block approval'],
+            ['Payment code', 'The code the resident posted with the codes on the statement', 'The code is printed on a credit line (also when glued to other text)', '"Not on this statement": typo, wrong account, or paid after the statement ends'],
+            ['Amount', 'What the resident posted with the Credit on that line', 'They agree within KES 1', '"Amount differs": the card shows both and the difference'],
+            ['Name and date (noted only)', 'The resident\'s name and date with the bank narration and date', 'Never decides', 'Shown for your information: someone else may pay for a resident'],
             ['Used once', 'Other payments and receipts', 'No one else uses this code or line', '"Code or line already used": never approve it twice'],
           ])}
         </section>
 
         <section id="fg-act" class="card fg-sec"><h2>${icon('check-check')}What to do with each result</h2>
           ${table(['Result', 'Usually', 'Buttons'], [
-            ['Checks out', 'Approve. Tick some, or approve all in one tap.', 'Approve · Approve all'],
+            ['Code and amount agree', 'Approve: the house and name come from the resident who posted it. Approve one resident at a time, or all that agree in one tap.', 'Approve · Approve all that agree'],
             ['Amount differs', 'If the bank is right, approve the statement amount. If the resident mistyped, correct it yourself or send it back.', 'Approve statement amount · Correct it myself · Send back'],
-            ['Confirm who paid', 'Call or message the resident. If a family member or tenant paid for them, approve. Otherwise send back.', 'Approve · Send back · Reject'],
             ['Code or line already used', 'Find the other payment (search the code). Reject the copy with a reason.', 'Correct · Send back · Reject'],
             ['Not on this statement', 'Check the code on the screenshot. If it is a typo, correct it. If it is on a later statement, leave it waiting.', 'Correct · Send back · Approve anyway · Reject'],
           ])}
@@ -150,8 +142,8 @@ export default function financeGuide({ el, route }) {
         </section>
 
         <section id="fg-unclaimed" class="card fg-sec"><h2>${icon('landmark')}Money nobody claimed</h2>
-          <p>Credits on the chosen statement that no resident sent a code for are listed under <b>Unclaimed money</b>. Open ${link('bank', 'Bank statements')} (choose the same statement in its filter) and for each line:</p>
-          ${table(['Action', 'When'], [['Allocate', 'The household was found (by serial, phone or name) and it is right: the money is applied and receipted like any payment.'], ['Assign', 'The system guessed wrong or found nobody: choose the household by hand, then allocate.'], ['Set aside', 'It is not a levy payment (a refund, a transfer, a donation). Give the reason.']])}
+          <p>Credits on the chosen statement that no resident has posted a code for are listed under <b>Unclaimed money</b>, exactly as the bank printed them. The system never guesses whose they are. On ${link('bank', 'Bank statements')}, for each line:</p>
+          ${table(['Action', 'When'], [['Wait', 'Usually: the resident posts the code and amount, and the next reconciliation links it to them.'], ['Assign by hand, then allocate', 'Only when the resident cannot post it themselves and you are sure whose money it is.'], ['Set aside', 'It is not a levy payment (a refund, a transfer, a donation). Give the reason.']])}
           ${note('info', 'If a resident later sends the code for a line that is still unclaimed, reconciling picks it up and the line moves to that payment.')}
         </section>
 
@@ -167,7 +159,7 @@ export default function financeGuide({ el, route }) {
         <section id="fg-faq" class="card fg-sec"><h2>${icon('circle-help')}Common questions</h2>
           <details><summary>I uploaded a statement and see payments that are not on it.</summary><p>Look at the tab. "Checks out" and "Problems" are only payments found on the chosen statement. "Not on this statement" lists payments dated inside your chosen dates whose code is missing from it. Narrow the dates if the statement is long, or leave them waiting for the next statement.</p></details>
           <details><summary>I uploaded the same statement twice.</summary><p>No harm: lines are saved once. Both uploads appear in the statement list; either gives the same result.</p></details>
-          <details><summary>A resident paid for their neighbour.</summary><p>It shows as "Confirm who paid" because the serial or name belongs to someone else. Confirm with both, then approve it on the household it was meant for, or correct it.</p></details>
+          <details><summary>Someone else paid for a resident.</summary><p>That is fine: the code and amount decide. The card notes that the narration names someone else, so you can check if you want to.</p></details>
           <details><summary>The resident typed the wrong code.</summary><p>Look at their screenshot, then "Correct it myself", or "Send back" so they fix it. It is checked again straight away.</p></details>
           <details><summary>Something was approved by mistake.</summary><p>Open ${link('payments', 'Payments & receipts')} and void the payment with a reason (needs delete permission). The household's bills reopen and the activity log keeps the record.</p></details>
         </section>

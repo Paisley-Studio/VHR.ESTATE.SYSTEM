@@ -188,6 +188,18 @@ new MutationObserver((list) => {
   for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { labelTables(n.matches?.('table') ? n.parentElement : n); }
 }).observe(document.getElementById('app'), { childList: true, subtree: true });
 
+// The loading splash: when the first page replaces it, it fades out over the page instead of vanishing.
+// It never outstays 3 s once the page has something to show.
+(() => {
+  const app = document.getElementById('app');
+  const splash = app?.querySelector(':scope > .boot');
+  if (!splash) return;
+  const leave = () => { mo.disconnect(); splash.classList.add('boot-out'); if (!splash.isConnected) document.body.append(splash); setTimeout(() => splash.remove(), 400); };
+  const mo = new MutationObserver(() => { if (!splash.isConnected) leave(); });
+  mo.observe(app, { childList: true });
+  setTimeout(() => { if (splash.isConnected && app.children.length > 1 && !app.querySelector(':scope > .prerender')) leave(); }, 3000);
+})();
+
 async function boot() {
   initPwa();
   content(); // start loading the estate content now, in parallel with sign-in

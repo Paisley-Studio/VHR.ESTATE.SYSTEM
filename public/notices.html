@@ -33,6 +33,41 @@
   <script type="application/ld+json" id="ld-json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.vhr.estate/#organization","name":"Vigilance Homes Residents Association","alternateName":["Vigilance Homes Residency","Vigilance Homes","VHR"],"url":"https://www.vhr.estate/","email":"info@vhr.estate","slogan":"Building a better tomorrow","logo":{"@type":"ImageObject","@id":"https://www.vhr.estate/#logo","url":"https://www.vhr.estate/assets/brand/logo-dark.png","contentUrl":"https://www.vhr.estate/assets/brand/logo-dark.png","width":640,"height":282,"caption":"Vigilance Homes, building a better tomorrow"},"image":{"@id":"https://www.vhr.estate/#logo"},"areaServed":{"@type":"City","name":"Nairobi"}},{"@type":"GatedResidenceCommunity","@id":"https://www.vhr.estate/#estate","name":"Vigilance Homes Residency","alternateName":["Vigilance Homes","VHR"],"description":"A serene, secure gated family estate of ten avenues in Nairobi, Kenya, run by its residents association with a guarded gate, patrols, CCTV, pre-registered visitors and transparent levies.","slogan":"Serene & Secure","url":"https://www.vhr.estate/","logo":{"@id":"https://www.vhr.estate/#logo"},"image":["https://www.vhr.estate/assets/img/entrance.jpg","https://www.vhr.estate/assets/img/football.jpg","https://www.vhr.estate/assets/img/golf.jpg","https://www.vhr.estate/assets/img/cctv.jpg"],"photo":{"@type":"ImageObject","contentUrl":"https://www.vhr.estate/assets/img/entrance.jpg","width":1448,"height":1086,"caption":"The Vigilance Homes Residency main gate, “Serene & Secure”"},"address":{"@type":"PostalAddress","addressLocality":"Nairobi","addressRegion":"Nairobi County","addressCountry":"KE"},"containedInPlace":{"@type":"City","name":"Nairobi","containedInPlace":{"@type":"Country","name":"Kenya"}},"amenityFeature":[{"@type":"LocationFeatureSpecification","name":"24/7 guarded gate","value":true},{"@type":"LocationFeatureSpecification","name":"Security patrols on every avenue","value":true},{"@type":"LocationFeatureSpecification","name":"CCTV at the entrances","value":true},{"@type":"LocationFeatureSpecification","name":"Pre-registered visitor passes","value":true},{"@type":"LocationFeatureSpecification","name":"Vehicle log at the gate","value":true},{"@type":"LocationFeatureSpecification","name":"Lit avenues","value":true},{"@type":"LocationFeatureSpecification","name":"Football field","value":true},{"@type":"LocationFeatureSpecification","name":"Garbage collection","value":true},{"@type":"LocationFeatureSpecification","name":"Resident portal with M-Pesa payments","value":true}],"publicAccess":false,"containsPlace":[{"@type":"Place","name":"1st Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"2nd Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"3rd Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"4th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"5th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"6th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"7th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"8th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"9th Avenue, Vigilance Homes Residency"},{"@type":"Place","name":"10th Avenue, Vigilance Homes Residency"}],"parentOrganization":{"@id":"https://www.vhr.estate/#organization"}},{"@type":"WebSite","@id":"https://www.vhr.estate/#website","url":"https://www.vhr.estate/","name":"Vigilance Homes Residency","alternateName":["Vigilance Homes","VHR"],"inLanguage":"en-KE","publisher":{"@id":"https://www.vhr.estate/#organization"},"about":{"@id":"https://www.vhr.estate/#estate"}},{"@type":"WebPage","@id":"https://www.vhr.estate/notices#webpage","url":"https://www.vhr.estate/notices","name":"Estate Notices | Vigilance Homes Residency","description":"Latest notices from Vigilance Homes Residency: security alerts, garbage collection, maintenance, water and utilities, meetings and levy reminders.","inLanguage":"en-KE","isPartOf":{"@id":"https://www.vhr.estate/#website"},"about":{"@id":"https://www.vhr.estate/#estate"},"primaryImageOfPage":{"@type":"ImageObject","contentUrl":"https://www.vhr.estate/assets/img/og-vigilance-homes.jpg","caption":"Vigilance Homes Residency: the estate gate, “Serene & Secure”, with the gold Vigilance Homes logo"},"breadcrumb":{"@id":"https://www.vhr.estate/notices#breadcrumb"}},{"@type":"BreadcrumbList","@id":"https://www.vhr.estate/notices#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.vhr.estate/"},{"@type":"ListItem","position":2,"name":"Notices","item":"https://www.vhr.estate/notices"}]}]}</script>
   <!-- /seo -->
   <script src="/theme-init.js"></script>
+  <style>
+    /* Loading splash: drawn before any stylesheet arrives, so a reload never shows a bare page. */
+    html.js .prerender { display: none; }
+    .boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 14px; overflow: hidden; background: radial-gradient(120vmax 80vmax at 50% 42%, #06385F 0%, #01233D 45%, #00111F 100%); color: #CFE3EE; font-family: Quicksand, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    .boot.boot-out { animation: bootOut .38s ease forwards; pointer-events: none; }
+    .boot-word { position: relative; z-index: 1; font-weight: 700; font-size: clamp(2.3rem, 11.5vw, 6.6rem); line-height: 1; letter-spacing: .07em; white-space: nowrap; padding: 0 .1em;
+      background:
+        radial-gradient(circle at 30% 70%, rgba(255, 248, 222, .95) 0 4px, transparent 5px),
+        radial-gradient(circle at 72% 30%, rgba(255, 248, 222, .75) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle at 50% 50%, rgba(255, 248, 222, .55) 0 7px, transparent 8.5px),
+        linear-gradient(100deg, #A87B1E 0%, #F7DE8E 18%, #C9932B 36%, #FFF1B5 54%, #B8862A 72%, #EBC867 88%, #A87B1E 100%);
+      background-size: 84px 110px, 60px 80px, 140px 170px, 640px 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 10px 30px rgba(214, 167, 58, .28));
+      animation: bootRise 3.2s linear infinite, bootIn .5s cubic-bezier(.2, .8, .2, 1) both; }
+    .boot-sub { position: relative; z-index: 1; font-size: clamp(.7rem, 2.6vw, .9rem); font-weight: 600; letter-spacing: .32em; text-transform: uppercase; color: rgba(207, 227, 238, .72); animation: bootIn .6s .08s cubic-bezier(.2, .8, .2, 1) both; }
+    .boot-dots { position: relative; z-index: 1; display: flex; gap: 7px; margin-top: 6px; color: #E5BF5C; }
+    .boot-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; animation: bootDot 1.05s ease-in-out infinite; }
+    .boot-dots i:nth-child(2) { animation-delay: .15s; } .boot-dots i:nth-child(3) { animation-delay: .3s; }
+    .boot-orbs { position: absolute; inset: 0; pointer-events: none; }
+    .boot-orbs i { position: absolute; bottom: -18vmin; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(233, 196, 106, .45);
+      background: radial-gradient(circle at 32% 30%, rgba(255, 244, 210, .35), rgba(233, 196, 106, .08) 45%, transparent 70%); box-shadow: inset 0 0 18px rgba(233, 196, 106, .18);
+      animation: bootFloat var(--d) linear var(--w) infinite; opacity: 0; }
+    .boot-orbs i:nth-child(1) { --x: 8%; --s: 9vmin; --d: 6s; --w: -1s; } .boot-orbs i:nth-child(2) { --x: 20%; --s: 4vmin; --d: 4.6s; --w: -3s; }
+    .boot-orbs i:nth-child(3) { --x: 31%; --s: 14vmin; --d: 7.5s; --w: -5s; } .boot-orbs i:nth-child(4) { --x: 44%; --s: 6vmin; --d: 5.2s; --w: -.5s; }
+    .boot-orbs i:nth-child(5) { --x: 55%; --s: 11vmin; --d: 6.8s; --w: -2.4s; } .boot-orbs i:nth-child(6) { --x: 66%; --s: 3.5vmin; --d: 4.2s; --w: -1.7s; }
+    .boot-orbs i:nth-child(7) { --x: 76%; --s: 16vmin; --d: 8s; --w: -6s; } .boot-orbs i:nth-child(8) { --x: 86%; --s: 5vmin; --d: 5s; --w: -4s; }
+    .boot-orbs i:nth-child(9) { --x: 93%; --s: 8vmin; --d: 6.2s; --w: -2s; }
+    @keyframes bootRise { to { background-position: 0 -110px, 0 -80px, 0 -170px, 640px 0; } }
+    @keyframes bootIn { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+    @keyframes bootOut { to { opacity: 0; transform: scale(1.03); } }
+    @keyframes bootFloat { 0% { transform: translateY(0) scale(.8); opacity: 0; } 12% { opacity: .9; } 80% { opacity: .55; } 100% { transform: translateY(-125vh) scale(1.08); opacity: 0; } }
+    @keyframes bootDot { 0%, 100% { background: transparent; transform: scale(.85); opacity: .55; } 40% { background: currentColor; transform: scale(1.15); opacity: 1; } 70% { background: currentColor; transform: scale(1); opacity: .9; } }
+    @media (prefers-reduced-motion: reduce) { .boot-word, .boot-orbs i, .boot-dots i { animation-duration: 6s !important; } .boot-orbs { display: none; } }
+  </style>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/icon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png">
@@ -85,7 +120,7 @@
 </head>
 <body>
   <div id="app" aria-live="polite">
-    <div class="boot"><div class="boot-mark"></div><p>Vigilance Homes</p></div>
+    <div class="boot" role="status" aria-label="Loading Vigilance Homes Residency"><div class="boot-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="boot-word" aria-hidden="true">VHR&nbsp;ESTATE</div><div class="boot-sub" aria-hidden="true">Vigilance Homes Residency</div><div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
     <!-- prerender -->
     <div class="prerender">
       <header><a href="/"><img src="/assets/brand/logo-dark.png" alt="Vigilance Homes Residency, building a better tomorrow" width="320" height="141"></a>
