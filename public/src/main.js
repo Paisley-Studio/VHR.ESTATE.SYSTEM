@@ -189,15 +189,18 @@ new MutationObserver((list) => {
 }).observe(document.getElementById('app'), { childList: true, subtree: true });
 
 // The loading splash: when the first page replaces it, it fades out over the page instead of vanishing.
-// It never outstays 3 s once the page has something to show.
+// It stays on screen for 5 s from the moment the page opened (the page loads underneath), then fades.
 (() => {
+  const SHOW_MS = 5000;
   const app = document.getElementById('app');
   const splash = app?.querySelector(':scope > .boot');
   if (!splash) return;
-  const leave = () => { mo.disconnect(); splash.classList.add('boot-out'); if (!splash.isConnected) document.body.append(splash); setTimeout(() => splash.remove(), 400); };
-  const mo = new MutationObserver(() => { if (!splash.isConnected) leave(); });
+  let gone = false;
+  const leave = () => { if (gone) return; gone = true; mo.disconnect(); splash.classList.add('boot-out'); setTimeout(() => splash.remove(), 400); };
+  // When the first page replaces it, put it straight back over the page (no replay of its rise-in).
+  const mo = new MutationObserver(() => { if (!splash.isConnected && !gone) { splash.classList.add('boot-held'); document.body.append(splash); } });
   mo.observe(app, { childList: true });
-  setTimeout(() => { if (splash.isConnected && app.children.length > 1 && !app.querySelector(':scope > .prerender')) leave(); }, 3000);
+  setTimeout(leave, Math.max(0, SHOW_MS - performance.now()));
 })();
 
 async function boot() {

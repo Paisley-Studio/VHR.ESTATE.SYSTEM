@@ -41,6 +41,7 @@
     .boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vw, 18px); padding: 0 4vw; background: #FFFFFF; font-family: Quicksand, system-ui, -apple-system, 'Segoe UI', sans-serif; }
     :root[data-theme="dark"] .boot { background: #011B2E; }
     .boot.boot-out { animation: bootOut .35s ease forwards; pointer-events: none; }
+    .boot.boot-held .boot-word, .boot.boot-held .boot-sub { animation: none; }
     .boot-word { display: block; width: min(90vw, 880px); height: auto; overflow: visible; animation: bootIn .6s cubic-bezier(.2, .8, .2, 1) both; }
     .boot-word text { font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; }
     .bw-glint text { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -78,23 +79,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles/base.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/components.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/site.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/pages.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/shell.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/legacy.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/vhr.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/chat.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/stars.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/refine.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/polish.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/flow.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/payments.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/paisley.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/legal.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/offices.css?v=mxrg9fsd">
-  <link rel="stylesheet" href="/styles/demo.css?v=mxrg9fsd">
+  <link rel="stylesheet" href="/styles/base.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/components.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/site.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/pages.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/shell.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/legacy.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/vhr.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/chat.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/stars.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/refine.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/polish.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/flow.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/payments.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/paisley.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/legal.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/offices.css?v=mxro6rsp">
+  <link rel="stylesheet" href="/styles/demo.css?v=mxro6rsp">
   <script type="importmap">
   {
     "imports": {

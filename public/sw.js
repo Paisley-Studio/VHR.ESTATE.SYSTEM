@@ -4,7 +4,7 @@
 //  - Our own code, styles, fonts and images: served from cache, refreshed in the background.
 //  - Never cached: /api (money, accounts, chat), and anything from other sites (Firebase talks to
 //    Google directly and has its own offline handling).
-const VERSION = 'vhr-v7';
+const VERSION = 'vhr-v8';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/theme-init.js', '/assets/brand/icon-192.png', '/assets/brand/logo-dark.png', '/assets/brand/mark-dark.png'];
 
 self.addEventListener('install', (e) => {
