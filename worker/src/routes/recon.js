@@ -129,6 +129,9 @@ export function checksFor(p, line, { usedBy = null } = {}) {
   if (sl) checks.push({ key: 'serial', ok: true, info: true, label: 'Serial', detail: sl === p.serial ? `The narration carries ${p.payerName}'s serial ${sl}.` : `The narration carries serial ${sl}${p.serial ? `; ${p.payerName}'s is ${p.serial}` : ''}.` });
   const paid = dayOf(p.paidOn) || dayOf(p.submittedAt || p.createdAt);
   if (paid && line.date) { const n = daysApart(paid, line.date); checks.push({ key: 'date', ok: true, info: true, label: 'Date', detail: n ? `The resident said ${paid}; the bank received it on ${line.date}.` : `Received on ${line.date}, the day the resident gave.` }); }
+  // A real payment line carries one payment code. Two means the statement was read wrongly: never trust its amount.
+  const many = (line.codes || []).filter((c) => !c.includes(p.ref) && !p.ref.includes(c));
+  if (many.length) checks.push({ key: 'single', ok: false, label: 'One code per line', detail: `This statement line also shows ${many.join(', ')}. Open the statement file and check which amount belongs to ${p.ref} before approving.` });
   if (usedBy) checks.push({ key: 'dup', ok: false, label: 'Used once', detail: usedBy });
   else checks.push({ key: 'dup', ok: true, label: 'Used once', detail: 'No other payment or receipt uses this code or line.' });
   return checks;
@@ -138,6 +141,7 @@ export function checksFor(p, line, { usedBy = null } = {}) {
 const verdict = (checks) => {
   const bad = (k) => checks.some((c) => c.key === k && !c.ok);
   if (bad('dup')) return 'duplicate';
+  if (bad('single')) return 'unclear';
   if (bad('amount')) return 'amount';
   return 'match';
 };
@@ -197,7 +201,7 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
   for (let i = 0; i < writes.length; i += 400) await db.commit(writes.slice(i, i + 400));
   const unclaimed = credits.filter((l) => ['matched', 'unmatched'].includes(l.status));
   const receipted = credits.filter((l) => l.status === 'allocated');
-  const tally = { checked: results.length, match: 0, amount: 0, duplicate: 0, missing: 0, outside, lines: lines.length, credits: credits.length, moneyIn: round(credits.reduce((s, l) => s + l.credit, 0)), unclaimed: unclaimed.length, receipted: receipted.length };
+  const tally = { checked: results.length, match: 0, amount: 0, unclear: 0, duplicate: 0, missing: 0, outside, lines: lines.length, credits: credits.length, moneyIn: round(credits.reduce((s, l) => s + l.credit, 0)), unclaimed: unclaimed.length, receipted: receipted.length };
   for (const r of results) tally[r.recon.state]++;
   return { window: { from: lo, to: hi }, tally, results, unclaimed: unclaimed.map((l) => ({ id: l.id, date: l.date, description: l.description, reference: l.reference || '', credit: l.credit, codes: l.codes || [] })) };
 }

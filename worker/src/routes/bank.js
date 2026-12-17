@@ -33,13 +33,31 @@ export default function register(add) {
     if (!clean.length) throw new HttpError(400, 'None of the lines had a valid date and amount.');
     const id = newId(); const now = new Date();
     const dates = clean.map((r) => r.date).sort();
-    const known = new Set((await db.query('bank_txns', [['date', '>=', dates[0]], ['date', '<=', dates[dates.length - 1]]])).map((t) => t.id));
-    const seen = new Set(); const writes = []; const lineIds = []; const tally = { lines: clean.length, added: 0, duplicates: 0, matched: 0, unmatched: 0, excluded: 0, credits: 0, debits: 0 };
+    const saved = await db.query('bank_txns', [['date', '>=', dates[0]], ['date', '<=', dates[dates.length - 1]]]);
+    const known = new Map(saved.map((t) => [t.id, t]));
+    // With a running balance, date + credit + debit + balance identify a line on its own: a line saved
+    // before is recognised even if an older reader joined its narration wrongly, and is corrected.
+    const sig = (r) => (r.balance == null ? '' : [r.date, r.credit, r.debit, r.balance].join('|'));
+    const bySig = new Map(saved.filter((t) => sig(t)).map((t) => [sig(t), t]));
+    const seen = new Set(); const writes = []; const lineIds = []; const fixes = []; const tally = { lines: clean.length, added: 0, duplicates: 0, corrected: 0, matched: 0, unmatched: 0, excluded: 0, credits: 0, debits: 0 };
     for (const r of clean) {
-      const key = await hash([r.date, r.description, r.reference, r.credit, r.debit, r.balance ?? ''].join('|'));
+      const old = (sig(r) && bySig.get(sig(r))) || null;
+      const key = old?.id || (sig(r) ? await hash(sig(r)) : await hash([r.date, r.description, r.reference, r.credit, r.debit, r.balance ?? ''].join('|')));
       if (seen.has(key)) { tally.duplicates++; continue; }
       seen.add(key); lineIds.push(key); // the statement owns every line it shows, even one imported before
-      if (known.has(key)) { tally.duplicates++; continue; }
+      const prior = old || known.get(key);
+      if (prior) {
+        tally.duplicates++;
+        const codes = codesIn(r.description, r.reference);
+        if (prior.description !== r.description && prior.status !== 'allocated') {
+          // Read wrongly before: keep the bank's words as they are now read, and let go of a claim whose code is not on it.
+          const wrongClaim = prior.status === 'claimed' && prior.claimedBy;
+          writes.push(db.write.merge(`bank_txns/${prior.id}`, { description: r.description, reference: r.reference, codes, ...(wrongClaim ? { status: 'unmatched', claimedBy: null, claimName: '', household: '', avenue: '', house: '', matchBy: '', reason: 'Waiting for a resident to post this code' } : {}), correctedAt: now }));
+          if (wrongClaim) fixes.push(prior.claimedBy);
+          tally.corrected++;
+        }
+        continue;
+      }
       tally.credits = round(tally.credits + r.credit); tally.debits = round(tally.debits + r.debit);
       let doc = { ...r, codes: codesIn(r.description, r.reference), importId: id, createdAt: now };
       if (!r.credit) doc = { ...doc, status: 'excluded', reason: 'Money going out of the account' };
@@ -50,8 +68,9 @@ export default function register(add) {
     }
     // Recorded even when every line was imported before: Finance reconciles against this document.
     const record = { fileUrl: fileUrl(body.fileUrl), fileName: text(body.fileName, 120), bank: text(body.bank, 60), from: dates[0], to: dates[dates.length - 1], ...tally, lineIds, by: user.name, createdAt: now };
+    for (const pid of fixes) writes.push(db.write.merge(`payments/${pid}`, { recon: null }));
     for (let i = 0; i < writes.length; i += 400) await db.commit(writes.slice(i, i + 400));
-    await db.commit([db.write.create(`bank_imports/${id}`, record), db.write.set(...auditEntry(user, 'create', 'bank_imports', id, `Imported statement ${record.fileName || ''}: ${tally.added} new lines (${tally.unmatched} payments in waiting to be claimed, ${tally.excluded} set aside), ${tally.duplicates} duplicates skipped`))]);
+    await db.commit([db.write.create(`bank_imports/${id}`, record), db.write.set(...auditEntry(user, 'create', 'bank_imports', id, `Imported statement ${record.fileName || ''}: ${tally.added} new lines (${tally.unmatched} payments in waiting to be claimed, ${tally.excluded} set aside), ${tally.duplicates} already saved${tally.corrected ? `, ${tally.corrected} corrected (narration re-read)` : ''}`))]);
     // Payments residents sent for review are checked against this statement only (and the chosen dates).
     const recon = body.reconcile === false ? null : await runAgainst(db, { id, ...record }, { from: body.from || '', to: body.to || '' }).then((r) => r.tally).catch((e) => { console.error('reconcile', e); return null; });
     return { id, ...tally, recon };

@@ -123,6 +123,7 @@ export default function financeGuide({ el, route }) {
           ${table(['Result', 'Usually', 'Buttons'], [
             ['Code and amount agree', 'Approve: the house and name come from the resident who posted it. Approve one resident at a time, or all that agree in one tap.', 'Approve · Approve all that agree'],
             ['Amount differs', 'If the bank is right, approve the statement amount. If the resident mistyped, correct it yourself or send it back.', 'Approve statement amount · Correct it myself · Send back'],
+            ['Statement line unclear', 'The statement line holding the code also shows another payment code, so it may have been read wrongly. Open the statement file, check the amount next to the code, then correct or approve. Uploading the statement again re-reads and corrects saved lines.', 'Correct it myself · Send back · Reject'],
             ['Code or line already used', 'Find the other payment (search the code). Reject the copy with a reason.', 'Correct · Send back · Reject'],
             ['Not on this statement', 'Check the code on the screenshot. If it is a typo, correct it. If it is on a later statement, leave it waiting.', 'Correct · Send back · Approve anyway · Reject'],
           ])}

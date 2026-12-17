@@ -206,21 +206,28 @@ function headingOf(row) {
   return cols.credit && (cols.debit || cols.balance) && !ws.some((w) => /\d[.,]\d/.test(w.s)) ? cols : null;
 }
 
-/** PDF rows → statement lines, each figure read from the column it stands under. Null when the PDF has no headings. */
+/** PDF rows → statement lines, each figure read from the column it stands under. Null when the PDF has no headings.
+ *  A transaction's narration often wraps onto 2–3 lines. Some banks (Equity, for one) print the date and
+ *  the amounts in the MIDDLE of the row, with narration lines above and below them; others print them on
+ *  the first line. The layout is detected, and each narration line goes to the transaction it belongs to:
+ *  the nearest date row (middle layout) or the date row above it (first-line layout). Never to a neighbour. */
 export function linesFromPdfRows(rows) {
-  let cols = null; const out = []; let found = false; let opening = null;
-  for (const row of rows) {
+  let cols = null; let found = false; let opening = null;
+  const items = []; // in reading order: { kind: 'head' | 'anchor' | 'text', page, y, ... }
+  const BOILER = /^(page\b|statement\b|opening|closing|balance|total|brought forward|carried forward|account\b|printed|generated)/i;
+  rows.forEach((row, i) => {
+    const page = row.page ?? 1; const y = row.y ?? -i * 12;
     const h = headingOf(row);
-    if (h) { cols = h; found = true; continue; }
+    if (h) { cols = h; found = true; items.push({ kind: 'head', page, y }); return; }
     const text = row.parts.map((p) => p.s).join(' ').replace(/\s+/g, ' ').trim();
-    if (!cols || !text) continue;
+    if (!cols || !text) return;
     const money = ['credit', 'debit', 'balance'].filter((k) => cols[k]);
     const got = {}; const rest = [];
     for (const w of words(row)) {
       if (NUMBER.test(w.s)) {
         // Right edges line up under a money heading; the nearest heading (by its right edge) owns the figure.
         const r = w.x + w.w;
-        const best = money.map((k) => [k, Math.min(Math.abs(r - cols[k].r), Math.abs((w.x + r) / 2 - (cols[k].l + cols[k].r) / 2))]).sort((a, b) => a[1] - b[1])[0];
+        const best = money.map((k) => [k, Math.min(Math.abs(r - cols[k].r), Math.abs((w.x + r) / 2 - (cols[k].l + cols[k].r) / 2))]).sort((a2, b2) => a2[1] - b2[1])[0];
         const desc = cols.description ? Math.abs((w.x + r) / 2 - (cols.description.l + cols.description.r) / 2) : Infinity;
         if (best && best[1] < (/[.,]/.test(w.s) ? 70 : 24) && best[1] < desc && got[best[0]] == null) { got[best[0]] = parseMoney(w.s); continue; }
       }
@@ -230,24 +237,47 @@ export function linesFromPdfRows(rows) {
     const dm = DATE_AT_START.exec(line);
     const date = dm ? parseDate(dm[1]) : '';
     if (!date) {
-      const last = out[out.length - 1];
-      if (!last || /^(page\b|statement|opening|closing|balance|total)/i.test(line)) continue;
-      // The second line of a narration, or figures printed on the line under the date.
-      if (line) last.description = `${last.description} ${line}`.trim();
-      if (!last.credit && !last.debit && (got.credit || got.debit)) { last.credit = Math.abs(got.credit || 0); last.debit = Math.abs(got.debit || 0); }
-      if (last.balance == null && got.balance != null) last.balance = got.balance;
-      continue;
+      if (/brought forward|balance b\/?f|opening balance/i.test(line) && got.balance != null && !items.some((x) => x.kind === 'anchor')) { opening = got.balance; items.push({ kind: 'skip', page, y }); return; }
+      if (BOILER.test(line)) { items.push({ kind: 'skip', page, y }); return; }
+      items.push({ kind: 'text', page, y, text: line, got });
+      return;
     }
-    let desc = line.slice(dm[0].length).replace(/^\s*(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-\s]?[A-Za-z]{3,9}[-\s,]*\d{2,4})\s+/, '').trim(); // value date
-    if (/^(opening|balance b\/?f|brought forward|balance brought)/i.test(desc) && got.balance != null && !out.length) { opening = got.balance; continue; }
-    if (/^(opening|closing|balance b\/?f|balance c\/?f|brought forward|carried forward|balance brought)/i.test(desc)) continue;
-    const credit = Math.abs(got.credit || 0); const debit = Math.abs(got.debit || 0);
-    if (!credit && !debit && got.balance == null) continue;
-    out.push({ date, description: desc, reference: '', credit, debit, balance: got.balance ?? null });
-  }
+    const desc = line.slice(dm[0].length).replace(/^\s*(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-\s]?[A-Za-z]{3,9}[-\s,]*\d{2,4})(\s+|$)/, '').trim(); // value date
+    if (/^(opening|balance b\/?f|brought forward|balance brought)/i.test(desc)) { if (got.balance != null && !items.some((x) => x.kind === 'anchor')) opening = got.balance; items.push({ kind: 'skip', page, y }); return; }
+    if (/^(closing|balance c\/?f|carried forward)/i.test(desc)) { items.push({ kind: 'skip', page, y }); return; }
+    items.push({ kind: 'anchor', page, y, date, desc, got, parts: desc ? [{ page, y, t: desc }] : [] });
+  });
   if (!found) return null;
+  const anchors = items.filter((x) => x.kind === 'anchor');
+  // Middle layout: narration printed above the date row (text right after the heading, before any date),
+  // or most date rows carry no narration of their own.
+  let lead = 0;
+  items.forEach((x, k) => { if (x.kind === 'text' && items.slice(0, k).reverse().find((z) => z.kind !== 'skip')?.kind === 'head') lead++; });
+  const bare = anchors.filter((x) => !x.desc).length;
+  const middle = lead > 0 || (anchors.length && bare / anchors.length > 0.3);
+  let prev = null;
+  items.forEach((x, k) => {
+    if (x.kind === 'anchor') { prev = x; return; }
+    if (x.kind !== 'text') return;
+    let owner = prev;
+    if (middle) {
+      const next = items.slice(k + 1).find((z) => z.kind === 'anchor' || z.kind === 'head');
+      const cands = [prev, next?.kind === 'anchor' ? next : null].filter((c) => c && c.page === x.page);
+      if (cands.length) owner = cands.sort((c1, c2) => Math.abs(c1.y - x.y) - Math.abs(c2.y - x.y))[0];
+    }
+    if (!owner) return;
+    if (x.text) owner.parts.push({ page: x.page, y: x.y, t: x.text });
+    // Figures printed on a line of their own, under or over the date.
+    if (!owner.got.credit && !owner.got.debit && (x.got.credit || x.got.debit)) { owner.got.credit = x.got.credit; owner.got.debit = x.got.debit; }
+    if (owner.got.balance == null && x.got.balance != null) owner.got.balance = x.got.balance;
+  });
+  const out = anchors.map((a) => ({
+    date: a.date,
+    description: a.parts.sort((p1, p2) => (p1.page - p2.page) || (p2.y - p1.y)).map((p) => p.t).join(' ').replace(/\s+/g, ' ').trim(),
+    reference: '', credit: Math.abs(a.got.credit || 0), debit: Math.abs(a.got.debit || 0), balance: a.got.balance ?? null,
+  })).filter((l) => l.credit || l.debit);
   if (opening != null && out[0] && out[0].balance != null && Math.abs(opening + out[0].credit - out[0].debit - out[0].balance) >= 0.015) out[0].off = true;
-  return out.filter((l) => l.credit || l.debit).map((l) => ({ ...l, reference: (/\b((?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{8,14})\b/.exec(l.description) || [])[1] || '' }));
+  return out.map((l) => { const c = codesOf(l.description); return { ...l, reference: c[0] || '', ...(c.length > 1 ? { codes2: true } : {}) }; });
 }
 
 /** Proves every line against the bank's running balance: previous balance + credit − debit = balance.

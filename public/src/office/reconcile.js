@@ -31,9 +31,10 @@ const STATE = {
   payer: ['Code and amount agree', 'ok', 'circle-check'], // older checks: the sender's name no longer decides
   amount: ['Code found, amount differs', 'warn', 'triangle-alert'],
   duplicate: ['Code already used', 'bad', 'copy'],
+  unclear: ['Statement line unclear', 'bad', 'file-search'],
   missing: ['Code not on this statement', 'mute', 'hourglass'],
 };
-const KIND = { match: 'ready', payer: 'ready', amount: 'issues', duplicate: 'issues', missing: 'missing' };
+const KIND = { match: 'ready', payer: 'ready', amount: 'issues', unclear: 'issues', duplicate: 'issues', missing: 'missing' };
 const levyName = (p) => p.levyLabel || (p.scope === 'avenue' ? 'Avenue levy' : 'Estate levy');
 const CHECK_ICON = (c) => (c.ok ? (c.info ? ['info', 'mute'] : ['circle-check', 'ok']) : c.warn ? ['triangle-alert', 'warn'] : ['circle-x', 'bad']);
 
@@ -43,7 +44,7 @@ export default async function reconcile({ el, route, query }) {
   // A leader without "Payments: add & edit" sees the review but cannot reconcile, approve or upload.
   const readOnly = session.role === 'resident' && !powersIn(positions(), office).can('payments', 'edit');
   let pend = []; let recent = []; let lines = []; let imports = []; let tab = query.tab || 'people'; let q = ''; let show = 'all';
-  let person = null; // the resident open in the review window: { key, m }
+  let cur = { key: '', idx: 0, name: '' }; // the resident being worked on (one at a time)
   let imp = query.doc || ''; let from = query.from || ''; let to = query.to || '';
   let run = null; // the last reconciliation against the chosen statement
 
@@ -116,34 +117,31 @@ export default async function reconcile({ el, route, query }) {
       </div>`}
     </article>`; };
 
-  // The review window for one resident: every payment they posted, against the statement.
-  const drawPerson = () => {
-    if (!person) return;
-    const e = people().find((x) => x.key === person.key);
-    if (!e) { const { m, name } = person; person = null; m.close(); toast(`${name.split(' ')[0]} is cleared. Approved payments are on their dashboard with the receipt.`); return; }
-    person.name = e.name;
+  // One resident at a time: pick from the list (or Previous / Next), handle every payment they posted.
+  const focusView = (rows) => {
+    if (!rows.length) return '';
+    let idx = rows.findIndex((x) => x.key === cur.key);
+    if (idx < 0) { // the one on screen was just cleared: go on with the next
+      if (cur.key && !people().some((x) => x.key === cur.key)) toast(`${cur.name.split(' ')[0]} is cleared. Approved payments are on their dashboard with the receipt.`);
+      idx = Math.min(cur.idx, rows.length - 1);
+    }
+    const e = rows[idx]; cur = { key: e.key, idx, name: e.name };
     const ready = e.items.filter((p) => KIND[p.recon.state] === 'ready');
-    mount(person.m.body, html`
-      <div class="rc-who">${avatar(e.name, 'avatar-lg')}<div><h3>${e.name}</h3><p class="muted small">${where(e)}${e.serial ? html` · <span class="mono">${e.serial}</span>` : ''}</p></div>
+    const tag = (x) => [x.issues ? `${x.issues} problem${x.issues > 1 ? 's' : ''}` : '', x.missing ? `${x.missing} not found` : '', x.ready ? `${x.ready} agree${x.ready > 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    return html`<section class="rc-focus">
+      <div class="rc-pick">
+        <button class="rc-step" data-step="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Previous resident">${icon('chevron-left')}</button>
+        <label class="rc-select">${icon('users')}<select data-pick-person aria-label="Resident">${rows.map((x, k) => html`<option value="${x.key}" ${k === idx ? 'selected' : ''}>${k + 1}. ${x.name}${x.house ? ` · House ${x.house}` : ''} (${tag(x)})</option>`)}</select>${icon('chevron-down')}</label>
+        <span class="rc-of"><b>${idx + 1}</b> of ${rows.length}</span>
+        <button class="rc-step" data-step="1" ${idx === rows.length - 1 ? 'disabled' : ''} aria-label="Next resident">${icon('chevron-right')}</button>
+      </div>
+      <div class="rc-who">${avatar(e.name, 'avatar-lg')}<div><h3>${e.name}</h3><p class="muted small">${where(e) || '-'}${e.serial ? html` · <span class="mono">${e.serial}</span>` : ''}</p>
+        <span class="rc-person-counts">${e.ready ? html`<span class="rc-pill ok">${icon('circle-check')}${e.ready} agree${e.ready > 1 ? '' : 's'}</span>` : ''}${e.issues ? html`<span class="rc-pill bad">${icon('triangle-alert')}${e.issues} problem${e.issues > 1 ? 's' : ''}</span>` : ''}${e.missing ? html`<span class="rc-pill mute">${icon('hourglass')}${e.missing} not found</span>` : ''}</span></div>
         <div class="rc-who-sum"><b class="mono">${money(e.total)}</b><small>${e.items.length} payment${e.items.length > 1 ? 's' : ''} posted</small></div></div>
-      <div class="rc-list">${e.items.map(posting)}</div>`);
-    mount($('.modal-foot', person.m.el), html`<button class="btn" data-close>Close</button>${!readOnly && ready.length ? html`<button class="btn btn-primary" data-approve-person>${icon('check-check')}Approve ${ready.length > 1 ? `all ${ready.length} that agree` : 'the one that agrees'} · ${money(sum(ready, (p) => p.amount))}</button>` : ''}`);
-  };
-  const openPerson = (key) => {
-    const e = people().find((x) => x.key === key); if (!e) return;
-    const m = openModal({ title: 'Payments posted', size: 'lg', body: html`<div></div>`, foot: html`<span></span>` });
-    person = { key, m, name: e.name };
-    m.closed.then(() => { if (person?.m === m) person = null; });
-    m.el.addEventListener('click', async (ev) => {
-      const all = ev.target.closest('[data-approve-person]');
-      if (all) {
-        const e2 = people().find((x) => x.key === key); const ready = (e2?.items || []).filter((p) => KIND[p.recon.state] === 'ready');
-        busy(all, async () => { try { const r = await approve(ready.map((p) => p.id)); toast(`Approved ${r.done} · ${money(r.total)}. ${e.name.split(' ')[0]} has the receipt${r.done > 1 ? 's' : ''}.${r.failed.length ? ` ${r.failed.length} could not be approved.` : ''}`, r.failed.length ? 'warn' : 'ok'); await after(); } catch (err) { toastError(err); } }, 'Approving');
-        return;
-      }
-      await actions(ev);
-    });
-    drawPerson();
+      <div class="rc-list">${e.items.map(posting)}</div>
+      <div class="rc-focus-foot">${!readOnly && ready.length ? html`<button class="btn btn-primary" data-approve-person>${icon('check-check')}Approve ${ready.length > 1 ? `all ${ready.length} that agree` : 'the one that agrees'} · ${money(sum(ready, (p) => p.amount))}</button>` : html`<span></span>`}
+        ${idx < rows.length - 1 ? html`<button class="btn" data-step="1">Next resident${icon('arrow-right')}</button>` : ''}</div>
+    </section>`;
   };
 
   // Before reconciling: a calm start card. While reconciling: what is being checked, with Change / Finish.
@@ -188,7 +186,6 @@ export default async function reconcile({ el, route, query }) {
     mount($('[data-show]', el), run && tab === 'people' ? html`<span class="rc-seg">${[['all', 'All', ppl.length], ['ready', 'Agree', ppl.filter((e) => e.ready).length], ['issues', 'Problems', ppl.filter((e) => e.issues).length], ['missing', 'Not found', ppl.filter((e) => e.missing).length]].map(([k, t, n]) => html`<button class="${show === k ? 'on' : ''}" data-show-k="${k}">${t}<em>${n}</em></button>`)}</span>` : '');
     mount($('[data-bulk]', el), !readOnly && run && tab === 'people' && g.ready.length ? html`<button class="btn btn-primary" data-approve-all>${icon('check-check')}Approve all that agree · ${g.ready.length}</button>` : '');
     const list = $('[data-list]', el);
-    drawPerson();
 
     if (tab === 'waiting') {
       const rows = filt(pend);
@@ -198,14 +195,7 @@ export default async function reconcile({ el, route, query }) {
         : empty({ icon: 'inbox', title: 'Nothing waiting', text: 'When residents send payments for review they appear here.' }));
     } else if (tab === 'people') {
       const rows = pfilt(ppl);
-      mount(list, rows.length ? html`<div class="rc-people">${rows.map((e) => html`
-        <button class="rc-person" data-person="${e.key}">
-          ${avatar(e.name)}
-          <span class="rc-person-who"><b>${e.name}</b><small>${where(e) || '-'}${e.serial ? ` · ${e.serial}` : ''}</small></span>
-          <span class="rc-person-counts">${e.ready ? html`<span class="rc-pill ok">${icon('circle-check')}${e.ready} agree${e.ready > 1 ? '' : 's'}</span>` : ''}${e.issues ? html`<span class="rc-pill bad">${icon('triangle-alert')}${e.issues} problem${e.issues > 1 ? 's' : ''}</span>` : ''}${e.missing ? html`<span class="rc-pill mute">${icon('hourglass')}${e.missing} not found</span>` : ''}</span>
-          <span class="rc-person-sum"><b class="mono">${money(e.total)}</b><small>${e.items.length} posted</small></span>
-          ${icon('chevron-right')}
-        </button>`)}</div>`
+      mount(list, rows.length ? focusView(rows)
         : empty({ icon: 'users', title: ppl.length ? 'Nobody here' : 'Everyone is cleared', text: ppl.length ? 'Nobody matches this filter.' : 'Every payment residents posted inside these dates has been handled. New postings appear when you check again.' }));
     } else if (tab === 'bank') {
       const rows = filt(docUnclaimed().map((t) => ({ ...t, ref: t.codes.join(' ') || t.reference })));
@@ -272,7 +262,7 @@ export default async function reconcile({ el, route, query }) {
         const up = await uploadFile(new File([file], file.name, { type: fileTypeFor(file.name) }), 'statement');
         const r = await api.post('/admin/bank/import', { fileUrl: up.url, fileName: file.name, bank: $('[data-bank]', m.el).value, rows, reconcile: false });
         m.close();
-        toast(r.added ? `Saved ${r.added} new lines${r.duplicates ? ` (${r.duplicates} were already saved)` : ''}.` : 'Every line was already saved from an earlier upload; this statement is ready to use.');
+        toast(`${r.added ? `Saved ${r.added} new lines${r.duplicates ? ` (${r.duplicates} were already saved)` : ''}.` : 'Every line was already saved from an earlier upload; this statement is ready to use.'}${r.corrected ? ` ${r.corrected} saved lines were re-read and corrected.` : ''}`);
         await load(false);
         startModal(r.id);
       } catch (err) { toastError(err); }
@@ -315,7 +305,7 @@ export default async function reconcile({ el, route, query }) {
   const resultModal = (c) => openModal({ title: 'Reconciliation done', size: 'md', body: html`
     <div class="recon-result">
       <div class="ok">${icon('circle-check')}<b>${c.match || 0}</b><span>code &amp; amount agree</span></div>
-      <div class="warn">${icon('triangle-alert')}<b>${(c.amount || 0) + (c.duplicate || 0)}</b><span>problems</span></div>
+      <div class="warn">${icon('triangle-alert')}<b>${(c.amount || 0) + (c.unclear || 0) + (c.duplicate || 0)}</b><span>problems</span></div>
       <div class="mute">${icon('hourglass')}<b>${c.missing || 0}</b><span>not on it</span></div>
     </div>
     <p class="small muted mt">${c.credits} payments in on the statement, ${money(c.moneyIn)}.${c.unclaimed ? ` ${c.unclaimed} of them nobody has claimed yet.` : ''}${c.outside ? ` ${c.outside} waiting payments are dated outside these dates and were not judged.` : ''}</p>`,
@@ -323,8 +313,15 @@ export default async function reconcile({ el, route, query }) {
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; keepUrl(); draw(); return; }
-    const sk = e.target.closest('[data-show-k]'); if (sk) { show = sk.dataset.showK; draw(); return; }
-    const pe = e.target.closest('[data-person]'); if (pe) { openPerson(pe.dataset.person); return; }
+    const sk = e.target.closest('[data-show-k]'); if (sk) { show = sk.dataset.showK; cur = { key: '', idx: 0, name: '' }; draw(); return; }
+    const st = e.target.closest('[data-step]');
+    if (st) { const rows = pfilt(people()); const k = Math.max(0, Math.min(rows.length - 1, cur.idx + Number(st.dataset.step))); cur = { key: rows[k]?.key || '', idx: k, name: rows[k]?.name || '' }; draw(); $('.rc-focus', el)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const ap1 = e.target.closest('[data-approve-person]');
+    if (ap1) {
+      const who1 = people().find((x) => x.key === cur.key); const ready = (who1?.items || []).filter((p) => KIND[p.recon.state] === 'ready');
+      busy(ap1, async () => { try { const r = await approve(ready.map((p) => p.id)); toast(`Approved ${r.done} · ${money(r.total)}. ${cur.name.split(' ')[0]} has the receipt${r.done > 1 ? 's' : ''}.${r.failed.length ? ` ${r.failed.length} could not be approved.` : ''}`, r.failed.length ? 'warn' : 'ok'); await after(); } catch (err) { toastError(err); } }, 'Approving');
+      return;
+    }
     if (e.target.closest('[data-upload]')) { upload(); return; }
     if (e.target.closest('[data-start]')) { startModal(); return; }
     const rr = e.target.closest('[data-rerun]'); if (rr) { busy(rr, reconcileNow, 'Checking'); return; }
@@ -378,6 +375,10 @@ export default async function reconcile({ el, route, query }) {
         onSubmit: async (v) => { await api.post(`/admin/payments/${p.id}/reject`, v); toast('Rejected. The resident was told why.'); await after(); } });
     }
   };
+  el.addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-pick-person]');
+    if (sel) { const rows = pfilt(people()); const k = rows.findIndex((x) => x.key === sel.value); cur = { key: sel.value, idx: Math.max(0, k), name: rows[k]?.name || '' }; draw(); }
+  });
   $('[data-q]', el).addEventListener('input', debounce((ev) => { q = ev.target.value.toLowerCase(); draw(); }, 150));
 
 // ── The report ──

@@ -16,7 +16,9 @@ const { PAGES, ORIGIN, SITE_NAME, metaFor, jsonLdFor, navLinks, faqItems } = awa
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const today = new Date().toISOString().slice(0, 10);
-const template = readFileSync(join(pub, 'index.html'), 'utf8');
+// Every deploy stamps the stylesheets with a version, so a browser never keeps an old style next to new code.
+const stamp = Date.now().toString(36);
+const template = readFileSync(join(pub, 'index.html'), 'utf8').replace(/(href="\/styles\/[\w-]+\.css)(\?v=\w+)?"/g, `$1?v=${stamp}"`);
 const between = (html, tag, body) => html.replace(new RegExp(`(<!-- ${tag} -->)[\\s\\S]*?(\\s*<!-- /${tag} -->)`), `$1\n${body}$2`);
 if (!template.includes('<!-- seo -->') || !template.includes('<!-- prerender -->')) throw new Error('index.html is missing the <!-- seo --> / <!-- prerender --> markers');
 
