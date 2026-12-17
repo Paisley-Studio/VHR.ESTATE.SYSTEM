@@ -150,13 +150,16 @@ const verdict = (checks) => {
 async function importLines(db, imp, from, to) {
   const lo = [imp.from, from].filter(Boolean).sort().at(-1); const hi = [imp.to, to].filter(Boolean).sort()[0];
   if (lo && hi && lo > hi) return { lo, hi, lines: [] };
-  const ids = Array.isArray(imp.lineIds) ? new Set(imp.lineIds) : null;
+  const pos = new Map((Array.isArray(imp.lineIds) ? imp.lineIds : []).map((id, i) => [id, i]));
   const rows = await db.query('bank_txns', [['date', '>=', lo], ['date', '<=', hi]]);
-  return { lo, hi, lines: rows.filter((l) => (ids ? ids.has(l.id) : l.importId === imp.id)) };
+  // In the order the bank printed them (lineIds is the statement's own order).
+  const lines = rows.filter((l) => (pos.size ? pos.has(l.id) : l.importId === imp.id))
+    .sort((a, b) => ((pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9)) || String(a.date).localeCompare(String(b.date)));
+  return { lo, hi, lines };
 }
 
 /** Reconcile pending payments against one statement: results per payment, plus the statement's unclaimed money. */
-export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
+export async function runAgainst(db, imp, { from = '', to = '', runId = '' } = {}) {
   const { lo, hi, lines } = await importLines(db, imp, from, to);
   const credits = lines.filter((l) => l.credit > 0 && l.status !== 'excluded');
   const now0 = new Date(); const heal = [];
@@ -177,7 +180,7 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
     if (!line) {
       // Only payments dated inside the window are expected on this statement.
       if (paid && (paid < lo || paid > hi)) { outside++; continue; }
-      const recon = { state: 'missing', importId: imp.id, note: `Code ${p.ref} is not on ${label}.`, checks: [{ key: 'code', ok: false, label: 'Payment code', detail: `${p.ref} does not appear anywhere on ${label}. The resident may have typed it wrong, or the money went to another account or arrived after ${hi}.` }], checkedAt: now };
+      const recon = { state: 'missing', importId: imp.id, runId, note: `Code ${p.ref} is not on ${label}.`, checks: [{ key: 'code', ok: false, label: 'Payment code', detail: `${p.ref} does not appear anywhere on ${label}. The resident may have typed it wrong, or the money went to another account or arrived after ${hi}.` }], checkedAt: now };
       writes.push(db.write.merge(`payments/${p.id}`, { recon }));
       results.push({ ...p, recon });
       continue;
@@ -190,7 +193,7 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
     const checks = checksFor(p, line, { usedBy });
     const state = verdict(checks);
     const failed = checks.filter((c) => !c.ok);
-    const recon = { state, importId: imp.id, line: line.id, bankAmount: line.credit, bankDate: line.date, bankText: String(line.description || '').slice(0, 300), bankRef: line.reference || '', checks, note: failed.length ? failed.map((c) => c.detail).join(' ') : `Checks out against ${label}.`, checkedAt: now };
+    const recon = { state, importId: imp.id, runId, line: line.id, bankAmount: line.credit, bankDate: line.date, bankText: String(line.description || '').slice(0, 300), bankRef: line.reference || '', checks, note: failed.length ? failed.map((c) => c.detail).join(' ') : `Checks out against ${label}.`, checkedAt: now };
     writes.push(db.write.merge(`payments/${p.id}`, { recon }));
     if (state !== 'duplicate' && line.claimedBy !== p.id && line.status !== 'allocated') {
       writes.push(db.write.merge(`bank_txns/${line.id}`, claimOf(line, p, now)));
@@ -203,7 +206,26 @@ export async function runAgainst(db, imp, { from = '', to = '' } = {}) {
   const receipted = credits.filter((l) => l.status === 'allocated');
   const tally = { checked: results.length, match: 0, amount: 0, unclear: 0, duplicate: 0, missing: 0, outside, lines: lines.length, credits: credits.length, moneyIn: round(credits.reduce((s, l) => s + l.credit, 0)), unclaimed: unclaimed.length, receipted: receipted.length };
   for (const r of results) tally[r.recon.state]++;
-  return { window: { from: lo, to: hi }, tally, results, unclaimed: unclaimed.map((l) => ({ id: l.id, date: l.date, description: l.description, reference: l.reference || '', credit: l.credit, codes: l.codes || [] })) };
+  return { window: { from: lo, to: hi }, tally, results, unclaimed: unclaimed.map((l) => ({ id: l.id, no: credits.indexOf(l) + 1, date: l.date, description: l.description, reference: l.reference || '', credit: l.credit, codes: l.codes || [] })) };
+}
+
+// ── Past reconciliations (recon_runs/{id}) ───────────────────────────────────────────────────────
+// One record per statement, dates and day: checking again the same day adds to it. It keeps the
+// statement used, the dates, who worked on it, every resident's postings and the verdict, and what
+// was approved from it (with the receipt).
+export const runIdOf = (importId, from, to, day = localDay()) => `${importId}_${from || 'start'}_${to || 'end'}_${day}`.replace(/[^\w-]/g, '');
+export async function recordRun(db, imp, out, user, runId) {
+  const prev = await db.get(`recon_runs/${runId}`).catch(() => null);
+  const rows = new Map((prev?.rows || []).map((r) => [r.id, r]));
+  for (const p of out.results) rows.set(p.id, { id: p.id, name: p.payerName || '', house: p.house || '', avenue: p.avenue || '', serial: p.serial || '', levy: p.levyLabel || '', ref: p.ref || '', amount: p.amount || 0, state: p.recon.state, bank: p.recon.line ? p.recon.bankAmount : null, bankDate: p.recon.bankDate || '' });
+  const now = new Date();
+  const doc = {
+    importId: imp.id, fileName: imp.fileName || '', fileUrl: imp.fileUrl || '', bank: imp.bank || '', stmtFrom: imp.from || '', stmtTo: imp.to || '',
+    from: out.window.from, to: out.window.to, startedAt: prev?.startedAt || now, at: now, by: user.name,
+    people: [...new Set([...(prev?.people || []), user.name])].slice(0, 10), checks: (prev?.checks || 0) + 1,
+    tally: out.tally, rows: [...rows.values()].slice(-1200), approved: prev?.approved || {},
+  };
+  await db.commit([db.write.set(`recon_runs/${runId}`, doc)]);
 }
 
 /** Releases a statement line a payment had claimed (the payment was rejected or its code changed). */
@@ -289,10 +311,18 @@ export default function register(add) {
     if (Array.isArray(body.ids) && body.ids.length) list = (await Promise.all(body.ids.slice(0, 300).map((id) => db.get(`payments/${text(id, 40)}`)))).filter(Boolean);
     else list = (await db.query('payments', [['status', '==', 'pending']], { limit: 1500 })).filter((p) => p.recon?.state === 'match');
     const amounts = body.amounts && typeof body.amounts === 'object' ? body.amounts : {};
-    let done = 0; let total = 0; const failed = [];
+    let done = 0; let total = 0; const failed = []; const byRun = new Map();
     for (const p of list.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))) {
       const amount = num(amounts[p.id] ?? (body.useBank && p.recon?.bankAmount ? p.recon.bankAmount : p.amount), { min: 1 });
-      try { await approveOne(ctx, p, amount); done++; total = round(total + amount); } catch (e) { failed.push(`House ${p.house} ${p.ref}: ${e.message}`); }
+      try {
+        const res = await approveOne(ctx, p, amount); done++; total = round(total + amount);
+        if (p.recon?.runId) { if (!byRun.has(p.recon.runId)) byRun.set(p.recon.runId, {}); byRun.get(p.recon.runId)[p.id] = { amount, receiptNo: res?.receiptNo || '', receiptId: res?.id || '', by: user.name, at: new Date().toISOString() }; }
+      } catch (e) { failed.push(`House ${p.house} ${p.ref}: ${e.message}`); }
+    }
+    // The past reconciliation keeps what was approved from it.
+    for (const [rid, add] of byRun) {
+      const r = await db.get(`recon_runs/${rid}`).catch(() => null);
+      if (r) await db.commit([db.write.merge(`recon_runs/${rid}`, { approved: { ...(r.approved || {}), ...add } })]).catch(() => {});
     }
     if (done) await db.commit([db.write.set(...auditEntry(user, 'confirm', 'payments', 'recon', `Approved ${done} reviewed payments totalling ${money(total)}${failed.length ? `; ${failed.length} could not be approved` : ''}`))]);
     return { done, total, failed: failed.slice(0, 20) };
@@ -304,13 +334,26 @@ export default function register(add) {
     const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
     const from = day(body.from); const to = day(body.to);
     if (from && to && from > to) throw new HttpError(400, 'The start date is after the end date.');
-    const out = await runAgainst(db, imp, { from, to });
+    const runId = runIdOf(imp.id, from, to);
+    const out = await runAgainst(db, imp, { from, to, runId });
     const t = out.tally;
+    await recordRun(db, imp, out, user, runId).catch((e) => console.error('recordRun', e));
     await db.commit([
       db.write.merge(`bank_imports/${imp.id}`, { lastRun: { from: out.window.from, to: out.window.to, at: new Date(), by: user.name, ...t } }),
       db.write.set(...auditEntry(user, 'update', 'bank_imports', imp.id, `Reconciled against ${imp.fileName || 'statement'} (${out.window.from} to ${out.window.to}): ${t.match} check out, ${t.amount} amount differs, ${t.duplicate} duplicate, ${t.missing} not on it, ${t.unclaimed} bank lines nobody claimed`)),
     ]);
     return { import: { id: imp.id, fileName: imp.fileName || '', bank: imp.bank || '', from: imp.from, to: imp.to }, ...out };
+  }, { estate: true });
+
+  add('GET', '/admin/recon/history', async ({ db }) => {
+    const runs = (await db.query('recon_runs', [], { orderBy: ['at', 'desc'], limit: 200 })).map(({ rows, approved, ...r }) => ({ ...r, residents: new Set((rows || []).map((x) => `${x.name}|${x.house}`)).size, payments: (rows || []).length, approvedCount: Object.keys(approved || {}).length, approvedTotal: round(Object.values(approved || {}).reduce((s, a) => s + (a.amount || 0), 0)) }));
+    return { runs };
+  }, { estate: true });
+
+  add('GET', '/admin/recon/history/:id', async ({ db, params }) => {
+    const r = await db.get(`recon_runs/${text(params.id, 120)}`);
+    if (!r) throw new HttpError(404, 'That reconciliation was not found.');
+    return { run: r };
   }, { estate: true });
 
   add('POST', '/admin/payments/:id/return', async (ctx) => {

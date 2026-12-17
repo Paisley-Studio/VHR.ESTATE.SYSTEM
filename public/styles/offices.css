@@ -359,3 +359,8 @@
 .rc-focus .rc-who { margin: 0; padding: 4px 2px 14px; } .rc-focus .rc-who .rc-person-counts { margin-top: 6px; }
 .rc-focus-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .rc-of { display: none; } .rc-pick { gap: 6px; } .rc-focus-foot .btn { flex: 1 1 100%; justify-content: center; } }
+/* Numbered entries, past reconciliations */
+.rc-pill.warn { color: var(--warn); background: var(--warn-bg); }
+.table th.rc-n, .table td.rc-n { width: 1%; text-align: right; padding-right: 6px; color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: .8rem; white-space: nowrap; }
+.rc-no { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--pale); color: var(--ink-2); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rc-hist-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }

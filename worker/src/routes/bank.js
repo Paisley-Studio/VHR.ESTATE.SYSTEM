@@ -76,6 +76,44 @@ export default function register(add) {
     return { id, ...tally, recon };
   }, { estate: true });
 
+  // Delete statements (one, several or all) and what was made from them: the saved file, its lines, the
+  // reconciliations against it. Payments residents posted stay (they go back to waiting for review).
+  // A line that already backs a receipt is kept, and so is a line another remaining statement also shows.
+  add('POST', '/admin/bank/imports/delete', async ({ db, env, body, user }) => {
+    const all = await db.query('bank_imports', []);
+    const ids = body.all === true ? all.map((i) => i.id) : (Array.isArray(body.ids) ? body.ids.slice(0, 200).map((x) => text(x, 40)) : []);
+    const gone = all.filter((i) => ids.includes(i.id));
+    if (!gone.length) throw new HttpError(404, 'Choose a statement to delete.');
+    const goneIds = new Set(gone.map((i) => i.id));
+    const keepLines = new Set(all.filter((i) => !goneIds.has(i.id)).flatMap((i) => i.lineIds || []));
+    const own = new Set(gone.flatMap((i) => i.lineIds || []));
+    const lines = body.all === true ? await db.query('bank_txns', [])
+      : await db.query('bank_txns', [['date', '>=', gone.map((i) => i.from).filter(Boolean).sort()[0] || '0000'], ['date', '<=', gone.map((i) => i.to).filter(Boolean).sort().at(-1) || '9999']]);
+    const doomed = lines.filter((l) => (own.has(l.id) || goneIds.has(l.importId) || body.all === true) && !keepLines.has(l.id) && l.status !== 'allocated');
+    const doomedIds = new Set(doomed.map((l) => l.id));
+    const kept = lines.filter((l) => (own.has(l.id) || goneIds.has(l.importId)) && l.status === 'allocated').length;
+    const pend = (await db.query('payments', [['status', '==', 'pending']], { limit: 1500 })).filter((p) => p.recon && (goneIds.has(p.recon.importId) || doomedIds.has(p.recon.line)));
+    const runs = (await db.query('recon_runs', [])).filter((r) => goneIds.has(r.importId));
+    const writes = [
+      ...doomed.map((l) => db.write.delete(`bank_txns/${l.id}`)),
+      ...pend.map((p) => db.write.merge(`payments/${p.id}`, { recon: null })),
+      // A line kept (another statement shows it) lets go of a claim made through a deleted statement.
+      ...lines.filter((l) => !doomedIds.has(l.id) && l.status === 'claimed' && pend.some((p) => p.id === l.claimedBy)).map((l) => db.write.merge(`bank_txns/${l.id}`, { status: 'unmatched', claimedBy: null, claimName: '', household: '', avenue: '', house: '', matchBy: '', reason: 'Waiting for a resident to post this code', updatedAt: new Date() })),
+      ...runs.map((r) => db.write.delete(`recon_runs/${r.id}`)),
+      ...gone.map((i) => db.write.delete(`bank_imports/${i.id}`)),
+    ];
+    for (let i = 0; i < writes.length; i += 400) await db.commit(writes.slice(i, i + 400));
+    // The uploaded files themselves.
+    let files = 0;
+    for (const i of gone) {
+      const key = String(i.fileUrl || '').replace(/^\/api\/files\//, '');
+      if (env.MEDIA && /^u\/statement\//.test(key)) { try { await env.MEDIA.delete(key); files++; } catch (e) { console.error('delete statement file', e); } }
+    }
+    const what = `${gone.length} statement${gone.length > 1 ? 's' : ''} (${gone.map((i) => i.fileName || 'statement').slice(0, 5).join(', ')}${gone.length > 5 ? '…' : ''})`;
+    await db.commit([db.write.set(...auditEntry(user, 'delete', 'bank_imports', body.all === true ? 'all' : gone[0].id, `Deleted ${what}: ${doomed.length} lines, ${runs.length} reconciliations, ${files} files; ${pend.length} payments back to waiting${kept ? `; ${kept} receipted lines kept` : ''}`))]);
+    return { statements: gone.length, lines: doomed.length, runs: runs.length, files, payments: pend.length, kept };
+  }, { estate: true });
+
   const one = async (db, id) => { const t = await db.get(`bank_txns/${text(id, 40)}`); if (!t) throw new HttpError(404, 'Statement line not found.'); return t; };
 
   async function allocate(db, user, t) {
